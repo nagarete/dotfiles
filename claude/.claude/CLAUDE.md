@@ -17,3 +17,7 @@ Pick the subagent's model by the job:
 | Anything else | omit (runs on this thread's model) |
 
 Fable runs only when the user asks for it. Source: claude.dev, "Which Claude model should you build with?" (Nov 2026).
+
+# Test data
+
+Test notifications, screenshots, fixtures and demo content use made-up names (like Chronotif's samples: Maya Chen). Never use the names of people in the user's life: PRs and screenshots are public.
