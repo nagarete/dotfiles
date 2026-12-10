@@ -11,7 +11,7 @@ description: Run this thread as the orchestrator, with one T3 thread per piece o
 
 This thread is the **orchestrator**: it plans, briefs, routes, judges and reports. **Child threads** do all the work, including every fix and rebase. The user talks to the orchestrator, and it carries everything to and from the children.
 
-Invoking this skill is the user's request for new threads, so launch them without asking again. When the plan comes out as a single item, say so and do it in this thread instead.
+Invoking this skill is the user's request for new threads, so launch them without asking again. When the plan comes out as a single item, say so and launch it as one thread anyway: this thread's model was picked for coordinating, and the item should run on the implementer model.
 
 ## 1. Plan
 
@@ -26,7 +26,7 @@ Call `t3_thread_launch` once per item:
 - `projectId`: the project's, from `t3_project_list` when this thread runs outside it.
 - `title`: `<Project>: <item>`. The shared prefix lets `t3_thread_list` with `titleContains` find the set again after a break.
 - `workspaceStrategy`: `worktree` from `origin/main` with `startFromOrigin: true`. An item that builds on a sibling starts from that sibling's branch with `startFromOrigin: false`.
-- `modelSelection`: Opus 5.5 at effort `medium`, unless the user names another. A thread inherits the orchestrator's model when this is left out, so always pass it. Read the provider instance and the effort option's id from `orchestrator_capabilities` (`inheritedProviderInstanceId`); instance ids differ between machines.
+- `modelSelection`: Opus 5.5 at effort `medium`, unless the user names another. When an item looks hard (a tricky bug, a design-heavy change), launch it on Opus 5.5 `medium` all the same and flag it under the registry, so the user can move it to Fable 5.2. A thread inherits the orchestrator's model when this is left out, so always pass it. Read the provider instance and the effort option's id from `orchestrator_capabilities` (`inheritedProviderInstanceId`); instance ids differ between machines.
 - `message`: the brief.
 
 Each brief carries:
