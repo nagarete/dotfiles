@@ -39,7 +39,7 @@ linked to `~/.claude/CLAUDE.md` (see the last section).
 | `catch-up` | tstack `1a1d7b0` | None |
 | `create-verification-skill`, `maintain-verification-skill` | [cursor/plugins pstack](https://github.com/cursor/plugins/tree/main/pstack) `e8c120c` | Project skills go in `.claude/skills/`; phones and emulators are driven through T3's device tools |
 | `unslop` | cursor/plugins pstack (older version) | Auto-invoked for every reply |
-| `ask-matt`, `codebase-design`, `code-review`, `diagnosing-bugs`, `domain-modeling`, `grilling`, `grill-me`, `grill-with-docs`, `handoff`, `implement`, `implement-spec`, `improve-codebase-architecture`, `prototype`, `research`, `retro`, `tdd`, `teach`, `wait-what`, `wayfinder`, `wizard`, `writing-for-agents` | [mattpocock/skills](https://github.com/mattpocock/skills), installed 2026-10-22 | None |
+| `ask-matt`, `codebase-design`, `code-review`, `diagnosing-bugs`, `domain-modeling`, `grilling`, `grill-with-docs`, `handoff`, `implement`, `improve-codebase-architecture`, `prototype`, `research`, `retro`, `tdd`, `teach`, `wait-what`, `wayfinder`, `wizard`, `writing-for-agents` | [mattpocock/skills](https://github.com/mattpocock/skills), installed 2026-10-22 | None |
 | `resolving-merge-conflicts` | mattpocock/skills, since removed upstream | None. This is the only copy left. |
 | `find-skills` | the `npx skills` CLI | None |
 | `create-slash-commands` | unknown | Not linked into `~/.claude/skills` |
@@ -61,6 +61,9 @@ linked to `~/.claude/CLAUDE.md` (see the last section).
     narasaka/skills `af84c86`), `council` (never used; untouched copy in
     `upstream/narasaka-skills/council`) and `pr` (overlapped `file-pr`; backup in
     `~/.agents/skills-removed/pr`, from humanlayer/skills `show-me`).
+  - 2026-12-10: `grill-me` (a wrapper that only called `grilling`) and
+    `implement-spec` (needed the uninstalled `to-spec`/`to-tickets` and an issue
+    tracker); both from mattpocock/skills.
   - 2026-11-13: `sol-loop`, `full-send`, `full-stop`, `babysit-pr`, narasaka's
     `orchestrate`, `choosing-claude-models`. T3 now watches PRs on its own.
 
