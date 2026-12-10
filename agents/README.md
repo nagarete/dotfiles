@@ -34,7 +34,7 @@ linked to `~/.claude/CLAUDE.md` (see the last section).
 | Skills | Source | Our changes |
 | --- | --- | --- |
 | `orchestrate` | Ours (2026-12-10) | See below |
-| `dotenvx`, `leaving-pr-comments`, `modernize`, `screenshots`, `takeover`, `ticket`, `weigh-comments` | [narasaka/skills](https://github.com/narasaka/skills) `af84c86` (mostly adapted from Theo's [tstack](https://github.com/t3dotgg/tstack)) | `takeover`: watches PRs with T3's `watch_pull_request` instead of the removed `babysit-pr` |
+| `dotenvx`, `leaving-pr-comments`, `modernize`, `screenshots`, `takeover`, `weigh-comments` | [narasaka/skills](https://github.com/narasaka/skills) `af84c86` (mostly adapted from Theo's [tstack](https://github.com/t3dotgg/tstack)) | `takeover`: watches PRs with T3's `watch_pull_request` instead of the removed `babysit-pr` |
 | `file-pr` | narasaka/skills `af84c86` | Verification section from tstack `1a1d7b0`; watches PRs with `watch_pull_request` |
 | `catch-up` | tstack `1a1d7b0` | None |
 | `create-verification-skill`, `maintain-verification-skill` | [cursor/plugins pstack](https://github.com/cursor/plugins/tree/main/pstack) `e8c120c` | Project skills go in `.claude/skills/`; phones and emulators are driven through T3's device tools |
@@ -43,9 +43,6 @@ linked to `~/.claude/CLAUDE.md` (see the last section).
 | `resolving-merge-conflicts` | mattpocock/skills, since removed upstream | None. This is the only copy left. |
 | `find-skills` | the `npx skills` CLI | None |
 | `create-slash-commands` | unknown | Not linked into `~/.claude/skills` |
-
-Known gap: `ticket` still says to follow `full-stop`, which was removed, and it
-needs Linear tools we don't have. Remove it unless we start using Linear.
 
 ## Not tracked here
 
@@ -60,7 +57,8 @@ needs Linear tools we don't have. Remove it unless we start using Linear.
 - **Private.** A work skill stays out because this repo is public. It lives in
   `~/.claude/skills/` and syncs from claude.ai.
 - **Removed.**
-  - 2026-12-10: `council` (never used; untouched copy in
+  - 2026-12-10: `ticket` (needed Linear and the removed `full-stop`; source
+    narasaka/skills `af84c86`), `council` (never used; untouched copy in
     `upstream/narasaka-skills/council`) and `pr` (overlapped `file-pr`; backup in
     `~/.agents/skills-removed/pr`, from humanlayer/skills `show-me`).
   - 2026-11-13: `sol-loop`, `full-send`, `full-stop`, `babysit-pr`, narasaka's
