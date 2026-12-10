@@ -38,6 +38,11 @@ GOOD
 
 > ✅ My "new worktree" default was ignored when starting new threads on existing worktrees. Super unintuitive. Now your preferences always apply.
 
+Include a short Verification section saying how you proved the change: the
+project's `verify-<app>` skill run with its screenshots, repro command output,
+a test run, or before/after captures. When no permanent test cleared the
+repo's bar, write `Tests kept: none` and show the proof instead.
+
 Never attribute the PR title, description, or commits to an AI. No model or harness names, "Created
 with", "Generated with", or 🤖 lines, and no `Co-Authored-By` trailers for an
 AI or bot. This
@@ -49,7 +54,7 @@ secrets and private details.
 Open a real PR rather than a draft so review bots run. If `gh pr create` fails
 because the GraphQL rate limit is used up, open it through REST with
 `gh api repos/<owner>/<repo>/pulls -f title=... -f head=... -f base=... -F body=@<file>`. If the user also asked
-to babysit it, continue with the `babysit-pr` skill.
+to babysit it, watch it with T3's `watch_pull_request`.
 
 Do not post a follow-up PR comment unless it serves the user's request. When a
 comment is needed, use the `leaving-pr-comments` skill.

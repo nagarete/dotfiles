@@ -9,8 +9,9 @@ Skills live in `.agents/skills/` and reach the agents through two links:
 
 On a fresh machine `install.sh` (`stow */`) links `~/.agents` itself, so only
 the `~/.claude/skills` links are missing. On this machine `~/.agents/skills` is
-a real folder that also holds untracked skills, so each skill is linked on its
-own. This loop handles both cases and only creates links that are missing:
+a real folder that also holds links to tool-managed skills (see below), so each
+skill is linked on its own. This loop handles both cases and only creates links
+that are missing:
 
 ```sh
 mkdir -p ~/.claude/skills
@@ -22,97 +23,98 @@ done
 ```
 
 `upstream/` is ignored by stow (see `.stowrc`), so it is only stored here, never
-linked into `~`.
+linked into `~`. It holds untouched copies of every skill we changed, and the
+MIT licenses of the repos we copied from (`upstream/LICENSES/`).
 
-## narasaka/skills, adapted to Claude only
+The global `CLAUDE.md` lives in `~/dotfiles/claude/.claude/CLAUDE.md` and is
+linked to `~/.claude/CLAUDE.md` (see the last section).
 
-Source: <https://github.com/narasaka/skills> at commit `af84c86`
-(installed 2026-11-12). Most of these skills are themselves adapted from
-Theo Browne's [tstack](https://github.com/t3dotgg/tstack) (MIT).
+## What's tracked here
 
-Unchanged: `babysit-pr`, `dotenvx`, `file-pr`, `full-send`, `full-stop`,
-`leaving-pr-comments`, `modernize`, `screenshots`, `takeover`, `ticket`,
-`weigh-comments`. Also tracked here: `choosing-claude-models`, which the
-adapted skills below rely on.
-
-### Why we changed three of them
-
-The upstream skills assume two subscriptions: **OpenAI (Codex)** and
-**Anthropic (Claude)**, split into "Personal" and "Work" accounts. We only
-have Claude right now. Without Codex:
-
-- `sol-loop` refuses to run, because its only reviewer is GPT Sol and it is told
-  never to substitute a model.
-- `council` cannot seat two of its three reviewers (GPT-6.1 Sol, GPT-6 Astra)
-  and fails its Personal/Work account check.
-- Through them, `full-send`, `full-stop` and `ticket` stall at the review
-  step (they call `sol-loop`), and `orchestrate` stalls at its per-PR `council`.
-
-So these three are edited (each file has a header comment saying so):
-
-| Skill | Upstream | Ours (Claude only) |
+| Skills | Source | Our changes |
 | --- | --- | --- |
-| `sol-loop` | Reviewer: GPT Sol on Codex | Reviewer: Claude Fable 5.2 at `low` (`high` for security / data-loss / concurrency rounds). Name kept so "sol loop" and `full-send` still work. |
-| `council` | Three reviewers: GPT-6.1 Sol + GPT-6 Astra + Claude Fable 5.2, matched to Personal/Work accounts | Two reviewers with different lenses: Fable 5.2 `low` (correctness; `high` for risky changes) + Sonnet 5.5 `high` (intent and scope), on the session's own Claude instance |
-| `orchestrate` | Every implementer on Opus 5.5 at `high` | Model and effort per checkpoint from `choosing-claude-models` (default Opus 5.5 `medium`, Sonnet for small scoped work, Fable 5.2 `low` for big work; never Opus `high`) |
+| `orchestrate` | Ours (2026-12-10) | See below |
+| `dotenvx`, `leaving-pr-comments`, `modernize`, `screenshots`, `takeover`, `ticket`, `weigh-comments` | [narasaka/skills](https://github.com/narasaka/skills) `af84c86` (mostly adapted from Theo's [tstack](https://github.com/t3dotgg/tstack)) | `takeover`: watches PRs with T3's `watch_pull_request` instead of the removed `babysit-pr` |
+| `file-pr` | narasaka/skills `af84c86` | Verification section from tstack `1a1d7b0`; watches PRs with `watch_pull_request` |
+| `catch-up` | tstack `1a1d7b0` | None |
+| `create-verification-skill`, `maintain-verification-skill` | [cursor/plugins pstack](https://github.com/cursor/plugins/tree/main/pstack) `e8c120c` | Project skills go in `.claude/skills/`; phones and emulators are driven through T3's device tools |
+| `unslop` | cursor/plugins pstack (older version) | Auto-invoked for every reply |
+| `ask-matt`, `codebase-design`, `code-review`, `diagnosing-bugs`, `domain-modeling`, `grilling`, `grill-me`, `grill-with-docs`, `handoff`, `implement`, `implement-spec`, `improve-codebase-architecture`, `prototype`, `research`, `retro`, `tdd`, `teach`, `wait-what`, `wayfinder`, `wizard`, `writing-for-agents` | [mattpocock/skills](https://github.com/mattpocock/skills), installed 2026-10-22 | None |
+| `resolving-merge-conflicts` | mattpocock/skills, since removed upstream | None. This is the only copy left. |
+| `find-skills` | the `npx skills` CLI | None |
+| `create-slash-commands` | unknown | Not linked into `~/.claude/skills` |
 
-The `orchestrate` change is not about Codex. Upstream hardcodes Opus at `high`,
-but `choosing-claude-models` says to skip that and use Fable 5.2 at `low`
-instead (scores higher, costs less, runs faster), and to pick the model by how
-hard each checkpoint is. One rule for model choice everywhere.
+Known gap: `ticket` still says to follow `full-stop`, which was removed, and it
+needs Linear tools we don't have. Remove it unless we start using Linear.
 
-### Why two council seats, and these efforts
+## Not tracked here
 
-Upstream's three seats paid off because two came from another provider, and
-models from different providers miss different things. Three Claude models
-share more blind spots, so a third seat cost more than it found. Instead the
-two seats get different lenses. Opus is left out because it usually wrote the
-code under review (it is the default in `choosing-claude-models`).
+- **Tool-managed.** These update through their own installer, so a copy here
+  would go stale:
+  - `omarchy`, `omarchy-*`: shipped by Omarchy. This machine links them from
+    `~/omarchy-recovery` (dev channel).
+  - `ardia`: installed by the Ardia browser.
+  - `cua-driver`: <https://github.com/trycua/cua> installer.
+  - `reverse-engineer-anything`: <https://github.com/morluto/rea>.
+  - `agent-browser`: `npx skills add vercel-labs/agent-browser --skill agent-browser`.
+- **Private.** A work skill stays out because this repo is public. It lives in
+  `~/.claude/skills/` and syncs from claude.ai.
+- **Removed.**
+  - 2026-12-10: `council` (never used; untouched copy in
+    `upstream/narasaka-skills/council`) and `pr` (overlapped `file-pr`; backup in
+    `~/.agents/skills-removed/pr`, from humanlayer/skills `show-me`).
+  - 2026-11-13: `sol-loop`, `full-send`, `full-stop`, `babysit-pr`, narasaka's
+    `orchestrate`, `choosing-claude-models`. T3 now watches PRs on its own.
 
-Efforts come from the [Artificial Analysis](https://artificialanalysis.ai/leaderboards/models)
-Intelligence Index (v5.0.1, checked 2026-11-12). It is a general score, not a
-code-review benchmark, so treat it as a guide:
+## orchestrate (our own, 2026-12-10)
 
-| Variant | Index | Cost per task | Time per task |
+narasaka's `orchestrate` ran hidden `delegate_task` children and depended on
+`full-stop` and `council`. Ours is written from the Dec 8 2026 Chronotif run,
+where one thread orchestrated six feature threads:
+
+- One real T3 thread per item (`t3_thread_launch`, own worktree), so each one
+  is visible and can be opened. Every follow-up goes back to that same thread
+  with `t3_thread_send`. A single item runs in the current thread instead.
+- Writer threads run on Opus 5.5 `medium`, set explicitly, because a launched
+  thread otherwise copies the orchestrator's model.
+- Shared resources (ADR numbers, `releases.json`) are assigned up front.
+  On Dec 8 every merge forced the next PR to rebase and renumber its ADR.
+- The orchestrator owns installs on the phone (one debug build at a time) and
+  gives a test card per PR: why, what's installed, what to tap, what to expect.
+  On Dec 8 the user had to ask "what and where do I check?" and "is it installed?".
+- The orchestrator merges only after the user approves each PR.
+- No council. The orchestrator reads each diff itself before the user sees it.
+- Threads may spawn subagents for big reads, research and reviews. Code edits
+  stay in the thread.
+
+Model for the orchestrator itself: Fable 5.2 `low`, or Opus 5.5 `medium` to
+save usage. Skip Opus `high`. Artificial Analysis Intelligence Index (checked
+2026-11-12; a general score, not an orchestration benchmark):
+
+| Setting | Index | Cost per task | Time per task |
 | --- | --- | --- | --- |
-| Fable 5.2 low | 54 | $3.10 | 6.2 min |
-| Fable 5.2 medium | 56 | $3.80 | 7.8 min |
-| Fable 5.2 high | 62 | $9.08 | 16.6 min |
-| Sonnet 5.5 high | 42 | $1.64 | 7.0 min |
-| Sonnet 5.5 xhigh | 50 | $4.09 | 14.7 min |
-| Sonnet 5.5 max | 55 | $10.02 | 32.6 min |
+| Opus 5.5 `medium` | 48 | $2.45 | 7.1 min |
+| Opus 5.5 `high` | 52 | $3.46 | 9.5 min |
+| Fable 5.2 `low` | 54 | $3.10 | 6.2 min |
 
-- Fable `low` over `medium`: +2 points for +23% cost. Jump to `high` (+8) when
-  a change needs a deeper look.
-- Sonnet stays at `high`: `xhigh` and `max` cost more than Fable `low` and
-  score below it. Its lens (intent, scope) doesn't need a top score.
+## Global CLAUDE.md: subagent rules (2026-12-10)
 
-Re-check these numbers when new models ship.
+`~/dotfiles/claude/.claude/CLAUDE.md` is linked to `~/.claude/CLAUDE.md`, so
+every Claude thread in every project loads it (confirmed in T3). It holds only
+the subagent rules: when a subagent is worth it, what stays in the thread, and
+which model (`haiku` / `sonnet` / the thread's own) for which job. It is based
+on claude.dev's "Which Claude model should you build with?" (2026-11-09).
 
-### If we get a Codex subscription
+Why subagents are limited to reading and review: a subagent starts with an
+empty context, so it can't reuse the thread's prompt cache and pays full price
+for anything it reads again. It pays off when it reads a lot that the thread only
+needs the conclusion of, ideally on a cheaper model. It doesn't pay off for small
+lookups or for code edits.
 
-Switch `sol-loop` and `council` back to upstream, which uses GPT reviewers.
-A second provider catches mistakes a same-family reviewer tends to share,
-which is also why upstream's three-seat council is worth its cost there.
+## If we get a Codex subscription
 
-1. Restore the originals, which are saved untouched in `upstream/narasaka-skills/`:
-
-   ```sh
-   cd ~/dotfiles/agents
-   cp upstream/narasaka-skills/sol-loop/SKILL.md .agents/skills/sol-loop/SKILL.md
-   cp upstream/narasaka-skills/council/SKILL.md  .agents/skills/council/SKILL.md
-   ```
-
-   Or pull the latest from <https://github.com/narasaka/skills>, which may name
-   newer models.
-
-2. Fix the account rule. Upstream matches a Claude and a Codex instance
-   with the same `displayName` ("Personal" or "Work"). If our T3 provider
-   instances aren't named that way, edit that paragraph in both skills to match
-   our names, or drop it if we only have one account per provider.
-
-3. Keep our `orchestrate`. It doesn't use Codex, and its model rule still applies.
-   Restore `upstream/narasaka-skills/orchestrate` only if we want the fixed
-   Opus `high` back.
-
-4. Update the table above and commit.
+A reviewer from another provider catches mistakes that Claude reviewers share.
+Restore the GPT-reviewed loops from `upstream/narasaka-skills/` (`council`,
+`sol-loop`) or pull the latest from narasaka/skills. Their account rule matches
+T3 instances by `displayName` ("Personal" / "Work"), so edit that paragraph to
+match our instance names.
