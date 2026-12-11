@@ -65,7 +65,9 @@ Done when every item has a running thread and this thread is waiting on each one
 Launched threads are top-level, not children: T3 never wakes this thread when one finishes. Only a pending `t3_thread_wait` does. So every turn of this thread, the launch turn included, ends with a wait on each unfinished item:
 
 - Call `t3_thread_wait` with `untilOutput: true` on each item's thread. It returns when the thread submits a report and stays pending through the grilling turns in between.
-- When it times out and returns `next`, follow `next`, reply, and end the turn. That is what wakes this thread later.
+- When it times out **with** `next`, follow `next`, reply, and end the turn. That is what wakes this thread later.
+- When it times out **without** `next`, call `t3_thread_wait` again at once, as the tool's own description says. Never end a turn on a bare `timedOut: true`: nothing is left pending, so nothing wakes this thread when the item finishes. On Dec 11 the orchestrator did exactly that twice, and the user found the child done with the orchestrator asleep.
+- Before ending any turn, check that the last wait on each open item either returned a report or returned `next`. If not, wait again.
 - When it returns a report, act on its `status`, then wait again on the items still open:
   - `grilling`: tell the user which thread wants them, why, and its link. State "grilling".
   - `grilled`: note the decisions in the registry. State "working".
@@ -84,7 +86,9 @@ When the user has worked in a child thread outside a grilling round, read that t
 
 ## 4. Test with the user
 
-Show the user each item's proof in the reply: the PR's screenshots or output, and one line on what the test environment couldn't show. Ask for "merge" or changes. The user tests by hand only that uncovered part.
+**Test it yourself first.** Before any test card reaches the user, run every step the emulator or test environment can run: typing, tapping, network calls, settings, offline mode. Do it from this thread or have the item's thread do it, with screenshots as proof. A test card for the user holds only what truly needs their own device or eyes (real hardware, a feel or look judgment, their accounts), and says in one line why. "The phone is disconnected" is never a reason to wait when the emulator can run the test. On Dec 11 the orchestrator handed the user a seven-query Search test card that the emulator could run, and the user had to say "you can just test it yourself".
+
+Each item's proof (the PR's screenshots or output) goes in Your move as a link, with one line on what the test environment couldn't show. Ask for "merge" or changes. The user tests by hand only that uncovered part.
 
 A device or environment that holds one build at a time is a shared resource the orchestrator owns. Install one item's build when the user is ready to test it, following the project's `verify-<app>` skill for the install and the device setup, or tell its thread to. Say which item is on the device, and what you changed there and restored.
 
@@ -103,14 +107,27 @@ When the user drops an item, close its PR with a one-line reason, keep the branc
 
 ## Registry
 
-Show it after launch, after each event, and whenever the user asks for status.
+The registry is the fixed block that ends **every** turn of this thread, and the turn's last message holds nothing else.
 
-The user sees only the turn's **last message**: T3 folds everything written before a tool call into "Worked for …". So the last message, written after the final wait, stands alone: the registry, then every question for the user spelled out in full with its options and your recommendation, and every test card. Text from earlier in the turn reaches the user only by repeating it there, or with `send_to_user`.
+The user sees only that last message: T3 folds everything written before a tool call into "Worked for …". A question or answer written mid-turn is lost to them. So write the registry after the final wait, and put every question, answer and test card inside it. On Dec 11 an A/B/C question was written mid-turn, and the last message said only "I'll pass your answer on": the user couldn't tell what was asked.
 
-| Item | Thread | PR | State |
-|---|---|---|---|
+```
+**Status**
+- #184 Blink fix: CI fixing flaky tests, merges itself when green
+- #181 Live crypto: waiting on you
 
-Thread is the thread's `link`. State is one of: grilling (with the thread link and why), working, needs your test, needs your OK, merging, merged, closed. Under the table, list what waits on the user, each with its test card or its question.
+**Your move**
+#181: when Binance is unreachable, how old can a saved live price be?
+A (recommended): use whichever is newer, show its time
+B: keep 1 hour
+C: other
+```
+
+- **Status**: one line per item: its PR number or name, what is happening, and who it waits on. Link the PR and the thread (`link`) once per item. States: grilling (with why), working, needs your test, needs your OK, merging, merged, closed.
+- **Your move**: exactly one thing: a question with lettered options and your recommendation, a test card, a grilling thread to open, or "Nothing, I'll ping you."
+- **One thing at a time.** When several items wait on the user, ask the most urgent and list the rest as "Next: …" in one line.
+- **When the user asked something**, answer it in plain words in two or three sentences, inside the turn's last message, right above Status.
+- **Details only on request**: what each fix changed, review findings, diffs, SHAs, CI job names. Hold them for when the user asks "what changed?".
 
 ## Done
 
