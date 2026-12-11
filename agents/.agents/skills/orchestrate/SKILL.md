@@ -34,6 +34,13 @@ Call `t3_thread_launch` once per item:
 - `workspaceStrategy`: `worktree` from `origin/main` with `startFromOrigin: true`. An item that builds on a sibling starts from that sibling's branch with `startFromOrigin: false`.
 - `modelSelection`: Opus 5.5 at effort `medium`, unless the user names another. When an item looks hard (a tricky bug, a design-heavy change), launch it on Opus 5.5 `medium` all the same and flag it under the registry, so the user can move it to Fable 5.2. A thread inherits the orchestrator's model when this is left out, so always pass it. Read the provider instance and the effort option's id from `orchestrator_capabilities` (`inheritedProviderInstanceId`); instance ids differ between machines.
 - `message`: the brief.
+- `outputSchema`: the report schema below. The thread submits its report with `t3_submit_output` on whichever turn finishes the item, so grilling turns in between don't count as done.
+
+```json
+{"type":"object","required":["pr","headSha","checks","decisions","proof","untested","testCard"],
+ "properties":{"pr":{"type":"string"},"headSha":{"type":"string"},"checks":{"type":"string"},
+ "decisions":{"type":"string"},"proof":{"type":"string"},"untested":{"type":"string"},"testCard":{"type":"string"}}}
+```
 
 Each brief carries:
 
@@ -42,13 +49,19 @@ Each brief carries:
 - Read the project's AGENTS.md or CLAUDE.md first and follow it. Run the project's checks. When the project has a `verify-<app>` skill or an emulator, prove the change there, with test data shaped like what the real source sends.
 - You may spawn subagents for big reads, research and reviews, per the Subagents section of your global CLAUDE.md. Code edits stay in this thread.
 - File the PR with `file-pr`. The orchestrator owns merging, PR watching and installs on the user's device.
-- End with a **report**: PR link, head SHA, check results, decisions made, the proof (screenshots or output), what the test environment couldn't show, and a **test card** for that part.
+- Finish by submitting the **report** with `t3_submit_output`: PR link, head SHA, check results, decisions made, the proof (screenshots or output), what the test environment couldn't show, and a **test card** for that part. Turns that end on a question for the user (grilling, a choice) submit nothing.
 
-Done when every item has a running thread. Reply with the **registry**.
+Done when every item has a running thread and this thread is waiting on each one (section 3). Reply with the **registry** as the turn's last message.
 
 ## 3. Route
 
-Wait on running threads with `t3_thread_wait`. When it times out and returns `next`, follow `next` and end the turn. When the user asks where things stand, read each thread's latest message with `t3_thread_read` and answer with the registry.
+Launched threads are top-level, not children: T3 never wakes this thread when one finishes. Only a pending `t3_thread_wait` does. So every turn of this thread, the launch turn included, ends with a wait on each unfinished item:
+
+- Call `t3_thread_wait` with `untilOutput: true` on each item's thread. It returns when the report is submitted and stays pending through the thread's grilling turns, so the user can answer questions there without waking this thread.
+- When it times out and returns `next`, follow `next`, reply, and end the turn. That is what wakes this thread later.
+- When it returns a report, check it (below), then wait again on the items still open.
+
+Every `t3_thread_send` to an item (a fix, a rebase, feedback) passes the same `outputSchema`, and is followed by the same wait. When the user asks where things stand, read each thread's latest message with `t3_thread_read`, answer with the registry, and leave the waits in place.
 
 Each item keeps one thread for life. Send every follow-up for an item to its thread with `t3_thread_send` (`mode: "auto"`): user feedback, a fix, a rebase, a design change. Read the thread's latest message first so the send fits its current state. Quote the user's feedback word for word, and add the facts the thread can't see, such as what merged or which build is on the device. Pass on only what the user said: when a reply could mean either build or drop, ask the user one question first.
 
