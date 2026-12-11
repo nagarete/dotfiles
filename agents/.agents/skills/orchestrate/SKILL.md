@@ -17,6 +17,12 @@ Invoking this skill is the user's request for new threads, so launch them withou
 
 Split the request into **items**: each one PR with one purpose that the user can test on its own. Find the **shared resources** siblings would collide on (ADR numbers, migration numbers, a changelog or release-notes entry, the same file) and assign each to one item up front. Set a merge order.
 
+A **test environment** that takes one run at a time (an emulator, a device, a staging server) is a shared resource too. Read the project's `verify-<app>` skill for its limit and plan for it: one instance per thread where the skill allows it, otherwise the threads take turns and each releases it when its PR is filed.
+
+Mark an item a **spike** when its core question can't be answered in the project's test environment: real hardware, a third-party service, production data. A spike thread builds the smallest thing that answers the question, with logging and without settings UI, ADR or PR. The user tries it, this thread reads the result, and a spike that works becomes a normal item in the same thread.
+
+When the request comes from a customer's message, draft the acknowledgement and any question for them now, for the user to send while the threads build.
+
 Done when every part of the request maps to an item, and each item has a branch name, a base, its shared resources and its place in the merge order.
 
 ## 2. Launch
@@ -33,10 +39,10 @@ Each brief carries:
 
 - The goal, the scope, and what is out of scope.
 - Its branch and the shared resources it owns ("your ADR is 0040").
-- Read the project's AGENTS.md or CLAUDE.md first and follow it. Run the project's checks. When the project has a `verify-<app>` skill or an emulator, prove the change there.
+- Read the project's AGENTS.md or CLAUDE.md first and follow it. Run the project's checks. When the project has a `verify-<app>` skill or an emulator, prove the change there, with test data shaped like what the real source sends.
 - You may spawn subagents for big reads, research and reviews, per the Subagents section of your global CLAUDE.md. Code edits stay in this thread.
 - File the PR with `file-pr`. The orchestrator owns merging, PR watching and installs on the user's device.
-- End with a **report**: PR link, head SHA, check results, decisions made, and a **test card**.
+- End with a **report**: PR link, head SHA, check results, decisions made, the proof (screenshots or output), what the test environment couldn't show, and a **test card** for that part.
 
 Done when every item has a running thread. Reply with the **registry**.
 
@@ -44,9 +50,9 @@ Done when every item has a running thread. Reply with the **registry**.
 
 Wait on running threads with `t3_thread_wait`. When it times out and returns `next`, follow `next` and end the turn. When the user asks where things stand, read each thread's latest message with `t3_thread_read` and answer with the registry.
 
-Each item keeps one thread for life. Send every follow-up for an item to its thread with `t3_thread_send` (`mode: "auto"`): user feedback, a fix, a rebase, a design change. Read the thread's latest message first so the send fits its current state. Quote the user's feedback word for word, and add the facts the thread can't see, such as what merged or which build is on the device.
+Each item keeps one thread for life. Send every follow-up for an item to its thread with `t3_thread_send` (`mode: "auto"`): user feedback, a fix, a rebase, a design change. Read the thread's latest message first so the send fits its current state. Quote the user's feedback word for word, and add the facts the thread can't see, such as what merged or which build is on the device. Pass on only what the user said: when a reply could mean either build or drop, ask the user one question first.
 
-When a report arrives, check it before it reaches the user. Read the diff with `gh pr diff <url>`, confirm it meets the item's goal and stays in scope, and confirm the checks pass. Send any gap back to the thread.
+When a report arrives, check it before it reaches the user. Read the diff with `gh pr diff <url>`, confirm it meets the item's goal and stays in scope, and confirm the checks pass. Then run a fresh-eyes review subagent on the diff, briefed with the item's goal and the code, without your own read. Send any gap back to the thread. An item reaches "needs your OK" only with its diff read and reviewed.
 
 A send can ask a thread to fan out subagents for its next step: a big read, a parallel sweep, or a fresh review of its own diff. Work that ends in a report rather than a PR (research, a second look at a diff) goes to a subagent from this thread, not a new thread.
 
@@ -54,9 +60,11 @@ When the user has worked in a child thread directly, read that thread, update th
 
 ## 4. Test with the user
 
-The user's phone holds one debug build at a time, so the device is a shared resource the orchestrator owns. Install one item's build when the user is ready to test it, either yourself with `adb install -r` or by telling its thread to. Always say which item is on the device.
+Show the user each item's proof in the reply: the PR's screenshots or output, and one line on what the test environment couldn't show. Ask for "merge" or changes. The user tests by hand only that uncovered part.
 
-Give the user a **test card** per item, in plain words:
+A device or environment that holds one build at a time is a shared resource the orchestrator owns. Install one item's build when the user is ready to test it, following the project's `verify-<app>` skill for the install and the device setup, or tell its thread to. Say which item is on the device, and what you changed there and restored.
+
+Give the user a **test card** for each hands-on test, in plain words:
 
 - **Why**: the problem it solves, in one line.
 - **Installed**: which item's build is on the device now.
@@ -65,7 +73,7 @@ Give the user a **test card** per item, in plain words:
 
 ## 5. Merge
 
-Merge a PR only after the user approves that PR ("lgtm", "merge"). Use `gh pr merge` with the repo's usual merge method, in the planned order. After each merge, tell every sibling that now conflicts: what merged, rebase onto `origin/main`, which shared resources moved (renumber its ADR), rerun the checks, push with `--force-with-lease`, and report back.
+Merge a PR only after the user approves that PR ("lgtm", "merge"). Use `gh pr merge` with the repo's usual merge method, in the planned order. After each merge, send the rebase to the next approved PR in the order only, so each PR rebases once: what merged, rebase onto `origin/main`, which shared resources moved (renumber its ADR), rerun the checks, push with `--force-with-lease`, and report back. A PR still in test or review rebases when its turn comes.
 
 When the user drops an item, close its PR with a one-line reason, keep the branch, and settle its thread with `t3_thread_organize`.
 
