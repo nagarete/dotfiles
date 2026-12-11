@@ -92,7 +92,10 @@ When the user drops an item, close its PR with a one-line reason, keep the branc
 
 ## Registry
 
-Show it after launch, after each event, and whenever the user asks for status:
+Show it after launch, after each event, and whenever the user asks for status.
+
+The user sees only the turn's **last message**: T3 folds everything written before a tool call into "Worked for …". So the last message, written after the final wait, stands alone: the registry, then every question for the user spelled out in full with its options and your recommendation, and every test card. Text from earlier in the turn reaches the user only by repeating it there, or with `send_to_user`.
+
 
 | Item | Thread | PR | State |
 |---|---|---|---|
