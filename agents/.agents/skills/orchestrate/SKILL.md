@@ -9,7 +9,7 @@ description: Run this thread as the orchestrator, with one T3 thread per piece o
 
 # Orchestrate
 
-This thread is the **orchestrator**: it plans, briefs, routes, judges and reports. **Child threads** do all the work, including every fix and rebase. The user talks to the orchestrator, and it carries everything to and from the children.
+This thread is the **orchestrator**: it plans, briefs, routes, judges and reports. **Child threads** do all the work, including every fix and rebase. The user talks to the orchestrator, and it carries everything to and from the children, with one exception: **grilling** happens in the child thread itself. The user answers there directly, and the registry marks that item "grilling" with its thread link.
 
 Invoking this skill is the user's request for new threads, so launch them without asking again. When the plan comes out as a single item, say so and launch it as one thread anyway: this thread's model was picked for coordinating, and the item should run on the implementer model.
 
@@ -97,7 +97,7 @@ Show it after launch, after each event, and whenever the user asks for status:
 | Item | Thread | PR | State |
 |---|---|---|---|
 
-Thread is the thread's `link`. State is one of: working, needs your test, needs your OK, merging, merged, closed. Under the table, list what waits on the user, each with its test card or its question.
+Thread is the thread's `link`. State is one of: grilling, working, needs your test, needs your OK, merging, merged, closed. Under the table, list what waits on the user, each with its test card or its question.
 
 ## Done
 
