@@ -17,7 +17,28 @@ Invoking this skill is the user's request for new threads, so launch them withou
 
 Split the request into **items**: each one PR with one purpose that the user can test on its own. Find the **shared resources** siblings would collide on (ADR numbers, migration numbers, a changelog or release-notes entry, the same file) and assign each to one item up front. Set a merge order.
 
-A **test environment** that takes one run at a time (an emulator, a device, a staging server) is a shared resource too. Read the project's `verify-<app>` skill for its limit and plan for it: one instance per thread where the skill allows it, otherwise the threads take turns and each releases it when its PR is filed.
+### Capacity
+
+Before launching, measure what this machine can run at once, whatever the project is. On Dec 13, seven Chronotif threads each started their own Gradle build and Android emulator on the 31 GB PC, and two were killed for running out of memory. A web project hits the same wall with seven dev servers and seven test runs.
+
+Two kinds of load matter:
+
+- **Builds**: anything a child runs to completion: a compile, the test suite, typecheck, lint, a production bundle.
+- **Test environments**: anything long-running a child tests against: an Android emulator, an iOS simulator, a dev server with hot reload, a local database or staging stack. The **orchestrator starts and owns these**. Children never start their own, even when the project's verify skill says each worktree does: the orchestrator's environments replace that step.
+
+Steps:
+
+1. Check `free -m` (the `available` column), `nproc`, what is already running (`adb devices`, `ss -ltnp` for dev servers) and model servers (`llama-server`, anything holding GPU memory). Never stop a model server: count its memory as taken.
+2. Find the project's costs in its `verify-<app>` skill, AGENTS.md or memory. Without numbers there, measure one build (`/usr/bin/time -v <build>`, max resident size) or assume: Gradle or Xcode build 4 GB, Android emulator 4.5 GB, Node/Vite/Next build 1.5 GB, dev server 1 GB. Keep 4 GB free for the desktop.
+3. **Environments**: start at most one per two items that need one, and never more than memory allows after one build slot. Use the project's own start command, run from a **stage**: a spare worktree of the base branch that you create (`git worktree add --detach <path> origin/main`). A dev server runs there with hot reload, so a child shows its code by loading its commit into the stage, not by starting a server. An emulator or simulator doesn't need a stage: the child builds in its own worktree and installs onto it. What to start, by kind of project:
+   - **Web front end**: the dev server in each stage on its own port (`npm run dev -- --port 5174`, `vite --port 5174`). Children test it in a browser (preview tools, agent-browser) against the URL.
+   - **Back end or full stack**: the stack in each stage with its own ports and name (`docker compose -p stage1 up -d`, a seeded local database per stage). Register the API URL.
+   - **Android or iOS app**: emulators or simulators, booted with the project's own command. Register the serial or UDID.
+   - **CLI or library**: usually nothing long-running. Register build slots only.
+4. **Build slots**: `(available − environments' memory − 4 GB) ÷ one build's memory`, rounded down, at most `nproc ÷ 3`, at least 1.
+5. Register both with `~/.agents/skills/orchestrate/scripts/slot setup <builds> <env>[=<stage>] …`. Examples: `slot setup 3 emulator-5554 emulator-5556`, `slot setup 2 http://localhost:5173=$HOME/prog/x/.stage-1 http://localhost:5174=$HOME/prog/x/.stage-2`. `slot status` shows who holds what.
+
+Tell the user the numbers in one line ("2 dev servers, 3 build slots, 9 GB to spare") before launching. Builds over the limit queue by themselves through `slot build`, so launch every item at once. When no item needs a test environment, register build slots only.
 
 Mark an item a **spike** when its core question can't be answered in the project's test environment: real hardware, a third-party service, production data. A spike thread builds the smallest thing that answers the question, with logging and without settings UI, ADR or PR. The user tries it, this thread reads the result, and a spike that works becomes a normal item in the same thread.
 
@@ -51,30 +72,44 @@ Each brief carries:
 
 - The goal, the scope, and what is out of scope.
 - Its branch and the shared resources it owns ("your ADR is 0040").
-- Read the project's AGENTS.md or CLAUDE.md first and follow it. Run the project's checks. When the project has a `verify-<app>` skill or an emulator, prove the change there, with test data shaped like what the real source sends.
+- Read the project's AGENTS.md or CLAUDE.md first and follow it. Run the project's checks. When the project has a `verify-<app>` skill or a test environment (emulator, simulator, dev server, browser), prove the change there with screenshots or output, with test data shaped like what the real source sends.
+- **Shared machine.** Write this into the brief with the real commands filled in. Run every build, test suite and full check through `~/.agents/skills/orchestrate/scripts/slot build <cmd>`, which waits for a free build slot. Never stop a shared process: the Gradle daemon, a dev server, a model server. Don't start an emulator, simulator or dev server of your own. When it's time to test:
+  - `env=$(slot take)` waits for a free test environment and prints its id (an emulator serial, a URL).
+  - Emulator or simulator: build in your worktree and install onto `$env`, through the project's verify tool where it takes a target (Chronotif: `EMU_SERIAL=$env emu.sh …`), otherwise with `adb -s $env` or `xcrun simctl … $env`.
+  - Dev server: commit, then `slot load $env` checks your commit out in its stage, and the server reloads. If it says the lockfile changed, run the install in the stage it names. Test against the URL.
+  - Undo any setting you changed on it, then `slot give $env` as soon as the screenshots are taken.
+  - If it is down or misbehaving, give it back and tell the orchestrator (below). Don't restart it yourself.
 - You may spawn subagents for big reads, research and reviews, per the Subagents section of your global CLAUDE.md. Code edits stay in this thread.
 - File the PR with `file-pr`. The orchestrator owns merging, PR watching and installs on the user's device.
 - **Grilling** happens here, with the user, before any build: the first round and any later one (a spike or the user's feedback reopening the design). Submit `grilling` before each round and `grilled` when it ends; the turns in between submit nothing.
 - Every other question for the user goes through the orchestrator: submit `question` and stop. A design rethink is a grilling round; a single choice is a question.
 - Finish by submitting `done`: PR link, head SHA, check results, decisions made, the proof (screenshots or output), what the test environment couldn't show, and a **test card** for that part.
+- **Report back.** The orchestrator is thread `<its threadId>` in environment `<its environmentId>`. Every time you call `t3_submit_output`, and when a shared test environment is down, call `t3_thread_send` to the orchestrator right after, with `mode: "auto"` and a one-line message: `<title>: <status>. <summary in one line>`. Never pass an `outputSchema` on that send. This ping is the only thing that wakes the orchestrator, so never skip it.
 
-Done when every item has a running thread and this thread is waiting on each one (section 3). Reply with the **registry** as the turn's last message.
+Get this thread's own `threadId` from `t3_thread_list` (`currentThreadId`) and its `environmentId` from `t3_thread_read` on it, and put both in every brief.
+
+Done when every item has a running thread. Reply with the **registry** as the turn's last message and end the turn.
 
 ## 3. Route
 
-Launched threads are top-level, not children: T3 never wakes this thread when one finishes. Only a pending `t3_thread_wait` does. So every turn of this thread, the launch turn included, ends with a wait on each unfinished item:
+Launched threads are top-level, so T3 doesn't wake this thread when one finishes. The children's pings do: each one arrives as a new message in this thread. So end a turn whenever there's nothing left to do. Don't sit in `t3_thread_wait` loops. On Dec 13 the orchestrator ended its turn with three approved PRs still finishing, and they sat done for two hours until the user typed "status".
 
-- Call `t3_thread_wait` with `untilOutput: true` on each item's thread. It returns when the thread submits a report and stays pending through the grilling turns in between.
-- When it times out **with** `next`, follow `next`, reply, and end the turn. That is what wakes this thread later.
-- When it times out **without** `next`, call `t3_thread_wait` again at once, as the tool's own description says. Never end a turn on a bare `timedOut: true`: nothing is left pending, so nothing wakes this thread when the item finishes. On Dec 11 the orchestrator did exactly that twice, and the user found the child done with the orchestrator asleep.
-- Before ending any turn, check that the last wait on each open item either returned a report or returned `next`. If not, wait again.
-- When it returns a report, act on its `status`, then wait again on the items still open:
-  - `grilling`: tell the user which thread wants them, why, and its link. State "grilling".
-  - `grilled`: note the decisions in the registry. State "working".
-  - `question`: put it to the user in full in the reply. When they answer, send the answer word for word.
-  - `done`: check it (below).
+When a ping arrives:
 
-Every `t3_thread_send` to an item (a fix, a rebase, feedback) passes the same `outputSchema`, and is followed by the same wait. When the user asks where things stand, read each thread's latest message with `t3_thread_read`, answer with the registry, and leave the waits in place.
+- Call `t3_thread_wait` with `untilOutput: true` on the thread that pinged. The report is already there, so it returns at once.
+- If several pings arrive together, handle each one.
+- A test-environment ping: check it with `slot status` (and `adb devices`, `curl -I <url>` or the like), restart it with the project's start command from its stage, `slot clear` its lock if the holder's thread is gone, and tell the thread to `slot take` again.
+- If a ping names a report you can't find, read the thread's latest message with `t3_thread_read`.
+
+Act on the report's `status`:
+- `grilling`: tell the user which thread wants them, why, and its link. State "grilling".
+- `grilled`: note the decisions in the registry. State "working".
+- `question`: put it to the user in full in the reply. When they answer, send the answer word for word.
+- `done`: check it (below).
+
+Every `t3_thread_send` to an item (a fix, a rebase, feedback) passes the same `outputSchema` and ends with "submit your report, then ping the orchestrator". When the user asks where things stand, read each thread's latest message with `t3_thread_read` and `slot status`, and answer with the registry.
+
+Once the last item that needs a test environment has its proof, free the machine: stop the environments you started, remove the stage worktrees, and clear the slots (`rm -rf ~/.local/state/orchestrate`).
 
 Each item keeps one thread for life. Send every follow-up for an item to its thread with `t3_thread_send` (`mode: "auto"`): user feedback, a fix, a rebase, a design change. Read the thread's latest message first so the send fits its current state. Quote the user's feedback word for word, and add the facts the thread can't see, such as what merged or which build is on the device. Pass on only what the user said: when a reply could mean either build or drop, ask the user one question first.
 
@@ -86,7 +121,7 @@ When the user has worked in a child thread outside a grilling round, read that t
 
 ## 4. Test with the user
 
-**Test it yourself first.** Before any test card reaches the user, run every step the emulator or test environment can run: typing, tapping, network calls, settings, offline mode. Do it from this thread or have the item's thread do it, with screenshots as proof. A test card for the user holds only what truly needs their own device or eyes (real hardware, a feel or look judgment, their accounts), and says in one line why. "The phone is disconnected" is never a reason to wait when the emulator can run the test. On Dec 11 the orchestrator handed the user a seven-query Search test card that the emulator could run, and the user had to say "you can just test it yourself".
+**Test it yourself first.** Before any test card reaches the user, run every step the test environment can run (emulator, simulator, browser against the dev server): typing, tapping, network calls, settings, offline mode. Do it from this thread or have the item's thread do it, with screenshots as proof. A test card for the user holds only what truly needs their own device or eyes (real hardware, a feel or look judgment, their accounts), and says in one line why. "The phone is disconnected" is never a reason to wait when the test environment can run the test. On Dec 11 the orchestrator handed the user a seven-query Search test card that the emulator could run, and the user had to say "you can just test it yourself".
 
 Each item's proof (the PR's screenshots or output) goes in Your move as a link, with one line on what the test environment couldn't show. Ask for "merge" or changes. The user tests by hand only that uncovered part.
 

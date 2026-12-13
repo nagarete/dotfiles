@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# Shared build slots and test environments for an orchestrated run (orchestrate skill).
+# Works for any project: a "test environment" is whatever id the project's tools target, such as
+# an Android emulator serial, an iOS simulator UDID, a dev-server port or a staging URL.
+# An environment may come with a stage: a checkout the orchestrator runs a long-lived process in
+# (a dev server with hot reload, a watcher). A child loads its commit there instead of starting
+# its own server. The orchestrator sets everything up; children only call build, take, load, give.
+#
+#   slot setup <builds> [env[=stage] ...]  orchestrator: N build slots, plus the environments it
+#                                          started; `=stage` is the checkout its server runs from
+#   slot build <cmd ...>            child: run a build or full check while holding one build slot
+#   slot take                       child: wait for a free environment, print its id
+#   slot load <env> [ref]           child: check out ref (default: this checkout's HEAD) in the
+#                                   env's stage, so its server serves your code
+#   slot give <env>                 child: hand the environment back
+#   slot status                     anyone: slots, environments and who holds them
+#   slot clear <env>                orchestrator: free an environment whose holder is gone
+set -euo pipefail
+
+DIR=${ORCH_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/orchestrate}
+mkdir -p "$DIR"
+die() { echo "slot: $*" >&2; exit 1; }
+# Lock names must be file-safe; env ids may be URLs or contain slashes.
+key() { printf %s "$1" | tr -c 'A-Za-z0-9._-' _; }
+owner() { printf '%s, pid %s, since %s\n' "${T3_THREAD_TITLE:-$(basename "$PWD")}" "$PPID" "$(date +%H:%M:%S)"; }
+# Best-effort liveness for ids we know how to check; anything else is just "free/held".
+alive() {
+  case $1 in
+    emulator-*) adb -s "$1" get-state 2>/dev/null </dev/null || echo down ;;
+    *) echo "-" ;;
+  esac
+}
+
+case ${1:-} in
+  setup)
+    [[ ${2:-} =~ ^[1-9][0-9]*$ ]] || die "usage: slot setup <builds> [env ...]"
+    echo "$2" >"$DIR/builds"; shift 2
+    : >"$DIR/envs"
+    for a in "$@"; do
+      id=${a%%=*}; stage=; [[ $a == *=* ]] && stage=${a#*=}
+      [[ -z $stage || -d $stage/.git || -f $stage/.git ]] || die "stage $stage is not a git checkout"
+      if [[ -n $stage ]]; then printf '%s\t%s\n' "$id" "$stage"; else printf '%s\n' "$id"; fi >>"$DIR/envs"
+    done
+    rm -rf "$DIR"/env-*.lock
+    echo "build slots: $(cat "$DIR/builds"); test environments: ${*:-none}" ;;
+  build)
+    shift; (($#)) || die "usage: slot build <cmd ...>"
+    n=$(cat "$DIR/builds" 2>/dev/null || echo 1)
+    while :; do
+      for i in $(seq 1 "$n"); do
+        rc=0; flock -n -E 200 "$DIR/build-$i.lock" "$@" || rc=$?
+        ((rc == 200)) || exit "$rc"
+      done
+      sleep 10
+    done ;;
+  take)
+    [[ -s $DIR/envs ]] || die "no shared test environments; ask the orchestrator"
+    while :; do
+      while IFS=$'\t' read -r e _; do
+        if mkdir "$DIR/env-$(key "$e").lock" 2>/dev/null; then
+          owner >"$DIR/env-$(key "$e").lock/owner"; echo "$e"; exit 0
+        fi
+      done <"$DIR/envs"
+      sleep 15
+    done ;;
+  load)
+    env=${2:-}; [[ -n $env ]] || die "usage: slot load <env> [ref]"
+    [[ -d $DIR/env-$(key "$env").lock ]] || die "$env is not taken; run slot take first"
+    stage=$(awk -F'\t' -v e="$env" '$1==e {print $2}' "$DIR/envs")
+    [[ -n $stage ]] || die "$env has no stage; test it with your own build"
+    sha=$(git rev-parse --verify "${3:-HEAD}^{commit}") || die "unknown ref ${3:-HEAD}"
+    # Worktrees of one repo share objects, so the commit is there without a push. Plain `clean -fd`
+    # keeps ignored files (node_modules, caches), so the server doesn't reinstall.
+    git -C "$stage" checkout -q --detach --force "$sha"
+    git -C "$stage" clean -q -fd
+    echo "$env now serves $(git -C "$stage" log --oneline -1)"
+    if ! git -C "$stage" diff --quiet "$sha" HEAD@{1} -- '*lock*' 'package.json' 2>/dev/null; then
+      echo "note: lockfile or package.json changed; run the install in $stage before testing"
+    fi ;;
+  give|clear)
+    [[ -n ${2:-} ]] || die "usage: slot $1 <env>"
+    rm -rf "$DIR/env-$(key "$2").lock"; echo "freed $2" ;;
+  status)
+    echo "build slots: $(cat "$DIR/builds" 2>/dev/null || echo 'not set up')"
+    for f in "$DIR"/build-*.lock; do
+      [[ -e $f ]] || continue
+      if flock -n "$f" true; then echo "  $(basename "$f" .lock): free"; else echo "  $(basename "$f" .lock): busy"; fi
+    done
+    [[ -s $DIR/envs ]] || { echo "test environments: none"; exit 0; }
+    echo "test environments:"
+    while IFS=$'\t' read -r e stage; do
+      echo "  $e${stage:+ (stage $stage)} [$(alive "$e")]: $(cat "$DIR/env-$(key "$e").lock/owner" 2>/dev/null || echo free)"
+    done <"$DIR/envs" ;;
+  *) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac
