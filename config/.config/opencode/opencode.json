@@ -9,21 +9,46 @@
     "provider": "random"
   },
   "provider": {
-    "bonsai": {
+    "qwen4s": {
       "npm": "@ai-sdk/openai-compatible",
-      "name": "Bonsai 2 (local)",
+      "name": "Qwen4 (local, Strata)",
       "options": {
-        "baseURL": "http://127.0.0.1:8899/v1",
+        "baseURL": "http://127.0.0.1:8902/v1",
         "apiKey": "local"
       },
       "models": {
-        "bonsai2": {
-          "name": "Bonsai 2 27B (local, MTP)",
+        "qwen4s": {
+          "name": "Qwen4 35B-A3B abliterated (local, Strata, 262k)",
           "tool_call": true,
+          "reasoning": true,
+          "attachment": true,
           "temperature": true,
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          },
           "limit": {
-            "context": 131072,
+            "context": 262144,
             "output": 16384
+          },
+          "variants": {
+            "low": {
+              "reasoningEffort": "low"
+            },
+            "high": {
+              "reasoningEffort": "high"
+            },
+            "xhigh": {
+              "reasoningEffort": "xhigh"
+            },
+            "off": {
+              "reasoningEffort": "none"
+            }
           }
         }
       }

@@ -7,7 +7,8 @@ o.window("^helium.*$", { workspace = "1" })
 o.window({ class = "^helium.*$", initial_title = "^helium-aurum$" }, { workspace = "2" })
 o.window({ class = "^helium.*$", initial_title = "^helium-gallant$" }, { workspace = "2" })
 o.window("(legcord)", { workspace = "3" })
-o.window("^com\\.t3tools\\.T3Code$", { workspace = "4" })
+o.window("^[Aa]rdia.*$", { workspace = "1" })
+o.window("^(com\\.t3tools\\.T3Code.*|t3code.*)$", { workspace = "4" })
 
 -- Chrome's Wayland notification popups have no app ID or title.
 -- Keep unnamed native popups out of the tiling layout and preserve app focus.

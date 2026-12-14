@@ -107,3 +107,15 @@ o.bind("PRINT", "Screenshot", "/usr/bin/omasnap")
 o.bind("F8", "Hex dictation", hl.dsp.global("anomaly.hex:dictation"))
 o.bind("CTRL + ALT + V", "Hex paste last dictation", hl.dsp.global("anomaly.hex:paste-last"))
 o.bind("F9", "Hex Annotate", hl.dsp.global("anomaly.hex:capture"))
+
+-- t3code
+hl.bind("CTRL + SHIFT + 2", hl.dsp.global("com.t3tools.T3Code:capture-window"))
+
+-- Local Folio build with Ctrl+click selection (omacom/folio PR #251).
+-- Remove these two lines to go back to the packaged Folio.
+o.rebind("SUPER + SHIFT + F", "File manager", "setsid uwsm-app -- " .. os.getenv("HOME") .. "/.local/bin/folio")
+o.rebind("SUPER + ALT + SHIFT + F", "File manager (cwd)", "setsid uwsm-app -- " .. os.getenv("HOME") .. "/.local/bin/folio \"$(omarchy-cmd-terminal-cwd)\"")
+
+-- Poco (broken-screen phone): pick an app to open on the Android Mirror window
+o.bind("SUPER + ALT + P", "Poco app picker", "/home/nagarete-arch-5/.local/bin/poco-app")
+o.bind("SUPER + ALT + R", "Poco recent apps", "/home/nagarete-arch-5/.local/bin/poco-recents")
