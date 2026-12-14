@@ -101,8 +101,9 @@ hl.unbind("PRINT")
 o.bind("PRINT", "Screenshot", "/usr/bin/omasnap")
 
 -- Hex Linux shortcuts, delivered through the GlobalShortcuts portal.
--- On Hyprland 0.56, release Space before Alt in Hold mode.
+-- Hyprland assigns the keys; the shortcut shown in Hex's settings is only a hint.
+-- Dictation is on F8, not Alt+Space: a bare Alt release opens T3's (Electron) menu bar.
 -- Keep cancel unassigned so Escape remains available to applications.
-o.bind("ALT + SPACE", "Hex dictation", hl.dsp.global("hex:dictation"))
-o.bind("CTRL + ALT + V", "Hex paste last dictation", hl.dsp.global("hex:paste-last"))
-o.bind("F9", "Hex Annotate", hl.dsp.global("hex:capture"))
+o.bind("F8", "Hex dictation", hl.dsp.global("anomaly.hex:dictation"))
+o.bind("CTRL + ALT + V", "Hex paste last dictation", hl.dsp.global("anomaly.hex:paste-last"))
+o.bind("F9", "Hex Annotate", hl.dsp.global("anomaly.hex:capture"))
