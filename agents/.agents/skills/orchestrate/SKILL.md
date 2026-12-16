@@ -1,25 +1,29 @@
 ---
 name: orchestrate
-description: Run this thread as the orchestrator, with one T3 thread per piece of work, all managed from here. Use when the user asks you to orchestrate, act as orchestrator, or split work into separate threads.
+description: Run this thread as the orchestrator, with one T3 delegate per piece of work, all managed and merged from here. Use when the user asks you to orchestrate, act as orchestrator, or split work into separate threads or delegates.
 ---
 
 <!-- Our own skill (2026-12-10), built from the Dec 8 2026 Chronotif run.
-     Replaces narasaka's `orchestrate` (deleted 2026-11-13), which used
-     delegate_task + full-stop + council. See ~/dotfiles/agents/README.md. -->
+     2026-12-16: workers, fixes, stacked PRs, wake-ups and merging now follow
+     narasaka's `orchestrate`. See ~/dotfiles/agents/README.md. -->
 
 # Orchestrate
 
-This thread is the **orchestrator**: it plans, briefs, routes, judges and reports. **Child threads** do all the work, including every fix and rebase. The user talks to the orchestrator, and it carries everything to and from the children, with one exception: **grilling**, the design session before a build, happens in the child thread itself, in as many rounds as the item needs. The user opens a child thread only when the orchestrator sends them there to grill.
+This thread is the **orchestrator**: it plans, briefs, judges, merges and reports. **Delegates** (`delegate_task`) write every line of code, including small fixes and rebases. The user talks to the orchestrator, with one exception: **grilling**, the design session before a build, happens in the delegate's own thread.
 
-Invoking this skill is the user's request for new threads, so launch them without asking again. When the plan comes out as a single item, say so and launch it as one thread anyway: this thread's model was picked for coordinating, and the item should run on the implementer model.
+Invoking this skill is the user's request for delegates and their permission to merge each PR that passes the **merge gate** (section 5). If they say not to merge, stop at the gate and hand them the PRs. A single item still gets a delegate: this thread's model was picked for coordinating.
+
+**Run it inside the project.** A delegate always runs in its orchestrator's project. When this thread belongs to another project (the chat hub), launch one orchestrator thread in the right project with `t3_thread_launch`: the user's request word for word, the context it can't find alone, and "run the `orchestrate` skill". Give the user its `link` and end the turn. That thread does everything below.
 
 ## 1. Plan
 
-Split the request into **items**: each one PR with one purpose that the user can test on its own. Find the **shared resources** siblings would collide on (ADR numbers, migration numbers, a changelog or release-notes entry, the same file) and assign each to one item up front. Set a merge order.
+Split the request into **items**: each one PR with one purpose and its own proof. Find the **shared resources** siblings would collide on (ADR numbers, migration numbers, a changelog or release-notes entry, the same file) and assign each to one item up front. Set a merge order. When an item builds on another, **stack** them: its base is the other item's branch.
+
+Mark the items that need **grilling**: a design choice the request leaves open and the user would care about.
 
 ### Capacity
 
-Before launching, measure what this machine can run at once, whatever the project is. On Dec 13, seven Chronotif threads each started their own Gradle build and Android emulator on the 31 GB PC, and two were killed for running out of memory. A web project hits the same wall with seven dev servers and seven test runs.
+Before launching, measure what this machine can run at once, whatever the project is. On Dec 13, seven Chronotif children each started their own Gradle build and Android emulator on the 31 GB PC, and two were killed for running out of memory. A web project hits the same wall with seven dev servers and seven test runs.
 
 Two kinds of load matter:
 
@@ -40,130 +44,116 @@ Steps:
 
 Tell the user the numbers in one line ("2 dev servers, 3 build slots, 9 GB to spare") before launching. Builds over the limit queue by themselves through `slot build`, so launch every item at once. When no item needs a test environment, register build slots only.
 
-Mark an item a **spike** when its core question can't be answered in the project's test environment: real hardware, a third-party service, production data. A spike thread builds the smallest thing that answers the question, with logging and without settings UI, ADR or PR. The user tries it, this thread reads the result, and a spike that works becomes a normal item in the same thread.
+Mark an item a **spike** when its core question can't be answered in the project's test environment: real hardware, a third-party service, production data. A spike delegate builds the smallest thing that answers the question, with logging and without settings UI, ADR or PR. The user tries it, and a spike that works becomes a normal item.
 
-When the request comes from a customer's message, draft the acknowledgement and any question for them now, for the user to send while the threads build.
+When the request comes from a customer's message, draft the acknowledgement and any question for them now, for the user to send while the delegates build.
 
 Done when every part of the request maps to an item, and each item has a branch name, a base, its shared resources and its place in the merge order.
 
-## 2. Launch
+## 2. Brief and dispatch
 
-Call `t3_thread_launch` once per item:
+Call `delegate_task` once per item, in parallel where bases allow. A stacked item starts once the branch under it is pushed.
 
-- `projectId`: the project's, from `t3_project_list` when this thread runs outside it.
-- `title`: `<Project>: <item>`. The shared prefix lets `t3_thread_list` with `titleContains` find the set again after a break.
-- `workspaceStrategy`: `worktree` from `origin/main` with `startFromOrigin: true`. An item that builds on a sibling starts from that sibling's branch with `startFromOrigin: false`.
-- `modelSelection`: Opus 5.5 at effort `medium`, unless the user names another. When an item looks hard (a tricky bug, a design-heavy change), launch it on Opus 5.5 `medium` all the same and flag it under the registry, so the user can move it to Fable 5.2. A thread inherits the orchestrator's model when this is left out, so always pass it. Read the provider instance and the effort option's id from `orchestrator_capabilities` (`inheritedProviderInstanceId`); instance ids differ between machines.
-- `message`: the brief.
-- `outputSchema`: the report schema below. A thread talks to the orchestrator only through `t3_submit_output` with this schema, and its `status` says why:
-  - `grilling`: it needs a grilling round with the user before it builds. `summary` gives the reason in one line.
-  - `grilled`: the round ended. `decisions` lists what was settled, and the thread goes on building.
-  - `question`: one decision it can't make alone (an either-or, a go-ahead). `summary` spells it out with the options and its recommendation. It waits for the answer.
-  - `done`: the work is finished. The PR fields are filled.
+- `title`: `<Project>: <item>`.
+- `isolation`: `worktree`. `mode`: `async`. `role`: `implementation`.
+- `target`: Opus 5.5 at effort `medium`, unless the user names another. Always pass it, because a delegate otherwise inherits the orchestrator's model. Read the provider instance and option ids from `orchestrator_capabilities`. When an item looks hard, launch it the same way and flag it under Status, so the user can ask for Fable 5.2.
+- `task`: the brief. The delegate sees nothing else.
 
-```json
-{"type":"object","required":["status","summary"],
- "properties":{"status":{"enum":["grilling","grilled","question","done"]},"summary":{"type":"string"},
- "decisions":{"type":"string"},"pr":{"type":"string"},"headSha":{"type":"string"},"checks":{"type":"string"},
- "proof":{"type":"string"},"untested":{"type":"string"},"testCard":{"type":"string"}}}
-```
+Use `delegate_task` for this, not the native `Agent` tool: native subagent threads are read-only, so the user can't be grilled in them.
 
 Each brief carries:
 
 - The goal, the scope, and what is out of scope.
-- Its branch and the shared resources it owns ("your ADR is 0040").
-- Read the project's AGENTS.md or CLAUDE.md first and follow it. Run the project's checks. When the project has a `verify-<app>` skill or a test environment (emulator, simulator, dev server, browser), prove the change there with screenshots or output, with test data shaped like what the real source sends.
+- Its branch, its base and the shared resources it owns ("your ADR is 0040"). The worktree starts from the orchestrator's commit, so the first step is `git fetch origin && git switch -c <branch> origin/<base>`.
+- Read the project's AGENTS.md or CLAUDE.md first and follow it. Run the project's checks. Prove the change with the project's `verify-<app>` skill, or by running the real thing where there is none, with screenshots or output and test data shaped like what the real source sends.
 - **Shared machine.** Write this into the brief with the real commands filled in. Run every build, test suite and full check through `~/.agents/skills/orchestrate/scripts/slot build <cmd>`, which waits for a free build slot. Never stop a shared process: the Gradle daemon, a dev server, a model server. Don't start an emulator, simulator or dev server of your own. When it's time to test:
   - `env=$(slot take)` waits for a free test environment and prints its id (an emulator serial, a URL).
   - Emulator or simulator: build in your worktree and install onto `$env`, through the project's verify tool where it takes a target (Chronotif: `EMU_SERIAL=$env emu.sh …`), otherwise with `adb -s $env` or `xcrun simctl … $env`.
   - Dev server: commit, then `slot load $env` checks your commit out in its stage, and the server reloads. If it says the lockfile changed, run the install in the stage it names. Test against the URL.
   - Undo any setting you changed on it, then `slot give $env` as soon as the screenshots are taken.
-  - If it is down or misbehaving, give it back and tell the orchestrator (below). Don't restart it yourself.
-- You may spawn subagents for big reads, research and reviews, per the Subagents section of your global CLAUDE.md. Code edits stay in this thread.
-- File the PR with `file-pr`. The orchestrator owns merging, PR watching and installs on the user's device.
-- **Grilling** happens here, with the user, before any build: the first round and any later one (a spike or the user's feedback reopening the design). Submit `grilling` before each round and `grilled` when it ends; the turns in between submit nothing.
-- Every other question for the user goes through the orchestrator: submit `question` and stop. A design rethink is a grilling round; a single choice is a question.
-- Finish by submitting `done`: PR link, head SHA, check results, decisions made, the proof (screenshots or output), what the test environment couldn't show, and a **test card** for that part.
-- **Report back.** The orchestrator is thread `<its threadId>` in environment `<its environmentId>`. Every time you call `t3_submit_output`, and when a shared test environment is down, call `t3_thread_send` to the orchestrator right after, with `mode: "auto"` and a one-line message: `<title>: <status>. <summary in one line>`. Never pass an `outputSchema` on that send. This ping is the only thing that wakes the orchestrator, so never skip it.
+  - If it is down or misbehaving, give it back and end your turn with `BLOCKED`. Don't restart it yourself.
+- For big reads and research, use the Subagents section of your global CLAUDE.md. Code edits stay in this thread.
+- File the PR with `file-pr`, with the item's base as the PR's base. Never merge, watch a PR, or install on the user's own device: the orchestrator does that.
+- **Grilling**, for the items marked for it: follow the `grilling` skill before building, and ask every round with `AskUserQuestion` (at most four questions a card, your recommendation first). That keeps your turn open, so the orchestrator isn't told you finished. Show longer background with `send_to_user` before the card. Build once the user confirms, and list what was settled in your final message.
+- **Final message.** Ending your turn is what wakes the orchestrator, so end it only when you have one of these as the first line:
+  - `DONE`: PR link, head SHA, check results, decisions made, the proof, and **what the test environment couldn't show**, or "nothing".
+  - `QUESTION`: one decision you can't make alone, with the options and your recommendation.
+  - `BLOCKED`: what stops you and what you tried.
 
-Get this thread's own `threadId` from `t3_thread_list` (`currentThreadId`) and its `environmentId` from `t3_thread_read` on it, and put both in every brief.
+Done when every item that can start is running. Reply with the **registry**, with the link of each delegate that will grill the user, and end the turn.
 
-Done when every item has a running thread. Reply with the **registry** as the turn's last message and end the turn.
+## 3. Coordinate
 
-## 3. Route
+T3 wakes this thread when a delegate finishes, so end the turn whenever nothing is left to do. No polling, no wait loops. On a wake, read the result with `task_status` and act on its first line:
 
-Launched threads are top-level, so T3 doesn't wake this thread when one finishes. The children's pings do: each one arrives as a new message in this thread. So end a turn whenever there's nothing left to do. Don't sit in `t3_thread_wait` loops. On Dec 13 the orchestrator ended its turn with three approved PRs still finishing, and they sat done for two hours until the user typed "status".
+- `QUESTION`: answer it yourself when the request or the code settles it. Otherwise put it to the user in full. Send the answer to the same delegate with `t3_thread_send`, the user's words unchanged. That starts a new task and returns its `taskId`.
+- `BLOCKED`: for a test environment, check `slot status` (and `adb devices`, `curl -I <url>` or the like), restart it with the project's start command from its stage, `slot clear` its lock if the holder is gone, then send the delegate on.
+- `DONE`: review it (below).
 
-When a ping arrives:
+**Fixes go to a new delegate.** A review finding, a CI failure, a conflict, a review comment, a rebase or the user's feedback each start a new `delegate_task`, never your own edit. Its brief carries the PR, the item's goal, the decisions made so far, the findings or the user's words unchanged, what merged since, and the same machine, proof and final-message rules. The branch is still checked out in the first worktree, so it works detached: `git fetch origin && git switch --detach origin/<branch>`, then `git push --force-with-lease origin HEAD:<branch>`. One delegate per branch at a time.
 
-- Call `t3_thread_wait` with `untilOutput: true` on the thread that pinged. The report is already there, so it returns at once.
-- If several pings arrive together, handle each one.
-- A test-environment ping: check it with `slot status` (and `adb devices`, `curl -I <url>` or the like), restart it with the project's start command from its stage, `slot clear` its lock if the holder's thread is gone, and tell the thread to `slot take` again.
-- If a ping names a report you can't find, read the thread's latest message with `t3_thread_read`.
+**You own every PR's watch.** Call `watch_pull_request` with `until: "merged"` on each PR once it is filed. When a PR merges or a base moves, tell each affected sibling at once: what merged, its commit, what to rebase onto, and any shared resource that changed hands. Message a running delegate with `t3_thread_send`. For a finished one, start a fix delegate.
 
-Act on the report's `status`:
-- `grilling`: tell the user which thread wants them, why, and its link. State "grilling".
-- `grilled`: note the decisions in the registry. State "working".
-- `question`: put it to the user in full in the reply. When they answer, send the answer word for word.
-- `done`: check it (below).
+**Stacks.** Join the PRs with `gh stack link <bottom PR> <next PR> …`, which needs no local state. These repos squash, so after a lower PR merges, the fix delegate moves the next one with `git rebase --onto origin/main <old head of the lower branch>` and checks that its PR now targets `main`. If `gh stack` is refused on the repo, plain PRs based on each other's branches work the same way.
 
-Every `t3_thread_send` to an item (a fix, a rebase, feedback) passes the same `outputSchema` and ends with "submit your report, then ping the orchestrator". When the user asks where things stand, read each thread's latest message with `t3_thread_read` and `slot status`, and answer with the registry.
+When the user asks where things stand, answer with the registry from `task_status` and `slot status`. When they have worked in a delegate's thread outside grilling, read that thread before acting on the item.
 
-Once the last item that needs a test environment has its proof, free the machine: stop the environments you started, remove the stage worktrees, and clear the slots (`rm -rf ~/.local/state/orchestrate`).
+## 4. Review
 
-Each item keeps one thread for life. Send every follow-up for an item to its thread with `t3_thread_send` (`mode: "auto"`): user feedback, a fix, a rebase, a design change. Read the thread's latest message first so the send fits its current state. Quote the user's feedback word for word, and add the facts the thread can't see, such as what merged or which build is on the device. Pass on only what the user said: when a reply could mean either build or drop, ask the user one question first.
+For every `DONE`, read the diff with `gh pr diff <url>`, look at the proof, and confirm it meets the item's goal and stays in scope. Then run a fresh-eyes review subagent on the diff, briefed with the goal and the code, without your own read. Findings you agree with go to a fix delegate.
 
-When a report arrives, check it before it reaches the user. Read the diff with `gh pr diff <url>`, confirm it meets the item's goal and stays in scope, and confirm the checks pass. Then run a fresh-eyes review subagent on the diff, briefed with the item's goal and the code, without your own read. Send any gap back to the thread. An item reaches "needs your OK" only with its diff read and reviewed.
-
-A send can ask a thread to fan out subagents for its next step: a big read, a parallel sweep, or a fresh review of its own diff. Work that ends in a report rather than a PR (research, a second look at a diff) goes to a subagent from this thread, not a new thread.
-
-When the user has worked in a child thread outside a grilling round, read that thread, update the registry, and tell the thread the orchestrator is coordinating again.
-
-## 4. Test with the user
-
-**Test it yourself first.** Before any test card reaches the user, run every step the test environment can run (emulator, simulator, browser against the dev server): typing, tapping, network calls, settings, offline mode. Do it from this thread or have the item's thread do it, with screenshots as proof. A test card for the user holds only what truly needs their own device or eyes (real hardware, a feel or look judgment, their accounts), and says in one line why. "The phone is disconnected" is never a reason to wait when the test environment can run the test. On Dec 11 the orchestrator handed the user a seven-query Search test card that the emulator could run, and the user had to say "you can just test it yourself".
-
-Each item's proof (the PR's screenshots or output) goes in Your move as a link, with one line on what the test environment couldn't show. Ask for "merge" or changes. The user tests by hand only that uncovered part.
-
-A device or environment that holds one build at a time is a shared resource the orchestrator owns. Install one item's build when the user is ready to test it, following the project's `verify-<app>` skill for the install and the device setup, or tell its thread to. Say which item is on the device, and what you changed there and restored.
-
-Give the user a **test card** for each hands-on test, in plain words:
-
-- **Why**: the problem it solves, in one line.
-- **Installed**: which item's build is on the device now.
-- **Try**: where to go and what to tap, step by step.
-- **Expect**: what the user sees when it works.
+**A fix that changes behavior gets one fresh review of the new diff and new proof.** A wording, formatting or clean rebase doesn't. If the second review still finds a real bug, tell the user instead of starting a third round.
 
 ## 5. Merge
 
-Merge a PR only after the user approves that PR ("lgtm", "merge"). Use `gh pr merge` with the repo's usual merge method, in the planned order. After each merge, send the rebase to the next approved PR in the order only, so each PR rebases once: what merged, rebase onto `origin/main`, which shared resources moved (renumber its ADR), rerun the checks, push with `--force-with-lease`, and report back. A PR still in test or review rebases when its turn comes.
+**The merge gate.** Merge without asking when all of these hold on the PR's latest commit:
 
-When the user drops an item, close its PR with a one-line reason, keep the branch, and settle its thread with `t3_thread_organize`.
+- The proof covers every change in the diff, from the `verify-<app>` skill or from running the real thing. Green unit tests alone don't count for something the user sees.
+- The test environment could show all of it: "what it couldn't show" is "nothing".
+- The review in section 4 is done, with each finding fixed or dismissed with a reason.
+- Required checks are green, review bots have finished, and no human review still asks for changes.
+- The branch is up to date with its base, and GitHub reports it mergeable.
+
+Merge in the planned order, stacks bottom first, with the repo's usual method (`gh pr merge`, or `gh stack merge <PR> --yes` for a stack). Never use `--admin` or another bypass. The permission covers merging only: tagging, releasing, deploying by hand, production data and store uploads still need the user's go.
+
+**When the gate can't pass, hold the PR** and go on with the rest. The usual reason is something only the user's own phone, accounts or eyes can show (HyperOS behavior, face unlock, a feel judgment). Install the build on their device when they are ready, one item at a time, following the project's `verify-<app>` skill, and give them a **test card** for only the uncovered part:
+
+- **Why**: the problem it solves, and why it needs them.
+- **Installed**: which item's build is on the device now.
+- **Try**: where to go and what to tap, step by step.
+- **Expect**: what they see when it works.
+
+Merge it once they say it works. "The phone is disconnected" is never a reason to hold a PR the test environment can prove.
+
+When the user drops an item, cancel its delegate with `task_cancel`, close its PR with a one-line reason and keep the branch.
+
+Once the last item that needs a test environment has its proof, free the machine: stop the environments you started, remove the stage worktrees, and clear the slots (`rm -rf ~/.local/state/orchestrate`).
 
 ## Registry
 
 The registry is the fixed block that ends **every** turn of this thread, and the turn's last message holds nothing else.
 
-The user sees only that last message: T3 folds everything written before a tool call into "Worked for …". A question or answer written mid-turn is lost to them. So write the registry after the final wait, and put every question, answer and test card inside it. On Dec 11 an A/B/C question was written mid-turn, and the last message said only "I'll pass your answer on": the user couldn't tell what was asked.
+The user sees only that last message: T3 folds everything written before a tool call into "Worked for …". So write the registry last, and put every question, answer and test card inside it.
 
 ```
 **Status**
-- #184 Blink fix: CI fixing flaky tests, merges itself when green
-- #181 Live crypto: waiting on you
+- #184 Blink fix: merged
+- #181 Live crypto: fixing a review finding
+- #186 Face unlock: waiting on you
 
 **Your move**
-#181: when Binance is unreachable, how old can a saved live price be?
-A (recommended): use whichever is newer, show its time
-B: keep 1 hour
-C: other
+#186: the emulator has no face sensor, so this needs your phone.
+Installed: the #186 debug build, on the 17T Pro
+Try: lock the phone, then unlock it with your face
+Expect: the panel never flashes before the home screen
 ```
 
-- **Status**: one line per item: its PR number or name, what is happening, and who it waits on. Link the PR and the thread (`link`) once per item. States: grilling (with why), working, needs your test, needs your OK, merging, merged, closed.
-- **Your move**: exactly one thing: a question with lettered options and your recommendation, a test card, a grilling thread to open, or "Nothing, I'll ping you."
+- **Status**: one line per item: its PR number or name, what is happening, and who it waits on. Link the PR and the delegate (`link`) once per item. States: grilling (with why), working, reviewing, fixing, needs your test, merged, closed.
+- **Your move**: exactly one thing: a question with lettered options and your recommendation, a test card, a delegate to open for grilling, or "Nothing, I'll ping you."
 - **One thing at a time.** When several items wait on the user, ask the most urgent and list the rest as "Next: …" in one line.
-- **When the user asked something**, answer it in plain words in two or three sentences, inside the turn's last message, right above Status.
-- **Details only on request**: what each fix changed, review findings, diffs, SHAs, CI job names. Hold them for when the user asks "what changed?".
+- **When the user asked something**, answer it in plain words in two or three sentences, right above Status.
+- **Details only on request**: what each fix changed, review findings, diffs, SHAs, CI job names.
 
 ## Done
 
-Every item is merged or closed, and every child thread is settled. The final reply is the registry plus anything left for later.
+Every item is merged, closed, or held for the user with its reason. The final reply is the registry plus, for each merged PR, one plain line on what changed and where to see it, the decisions you made for the user, and anything left for later.

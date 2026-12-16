@@ -70,26 +70,38 @@ linked to `~/.claude/CLAUDE.md` (see the last section).
   - 2026-11-13: `sol-loop`, `full-send`, `full-stop`, `babysit-pr`, narasaka's
     `orchestrate`, `choosing-claude-models`. T3 now watches PRs on its own.
 
-## orchestrate (our own, 2026-12-10)
+## orchestrate (our own, 2026-12-10, reworked 2026-12-16)
 
-narasaka's `orchestrate` ran hidden `delegate_task` children and depended on
-`full-stop` and `council`. Ours is written from the Dec 8 2026 Chronotif run,
-where one thread orchestrated six feature threads:
+Written from the Dec 8 2026 Chronotif run. On Dec 16 the workers, fixes,
+stacked PRs, wake-ups and merging moved to the way narasaka's `orchestrate`
+does them. The version with one top-level thread per item is dotfiles `e52d344`.
 
-- One real T3 thread per item (`t3_thread_launch`, own worktree), so each one
-  is visible and can be opened. Every follow-up goes back to that same thread
-  with `t3_thread_send`. A single item runs in the current thread instead.
-- Writer threads run on Opus 5.5 `medium`, set explicitly, because a launched
-  thread otherwise copies the orchestrator's model.
-- Shared resources (ADR numbers, `releases.json`) are assigned up front.
-  On Dec 8 every merge forced the next PR to rebase and renumber its ADR.
-- The orchestrator owns installs on the phone (one debug build at a time) and
-  gives a test card per PR: why, what's installed, what to tap, what to expect.
-  On Dec 8 the user had to ask "what and where do I check?" and "is it installed?".
-- The orchestrator merges only after the user approves each PR.
-- No council. The orchestrator reads each diff itself before the user sees it.
-- Threads may spawn subagents for big reads, research and reviews. Code edits
-  stay in the thread.
+Like narasaka's:
+
+- One `delegate_task` child per PR, in its own worktree. T3 wakes the
+  orchestrator when a child finishes, so children no longer have to ping it.
+- Every fix, rebase and CI failure goes to a new delegate with the findings.
+- Dependent PRs are stacked (`gh stack link`), and siblings are told at once
+  when something merges.
+- The orchestrator merges on its own when the merge gate passes (adapted from
+  `full-send`). Their version merges only when told "full send"; ours treats
+  running the skill as that permission, because the `verify-<app>` skills let
+  the delegates prove their own work.
+
+Still ours:
+
+- Grilling happens in the delegate's own thread through `AskUserQuestion`, which
+  keeps its turn open. Native `Agent` threads are read-only, so they can't.
+- A PR that the emulator or browser can't fully prove is held for the user, with
+  a test card. Releases always need the user's go.
+- One Claude review per diff, plus one more after a fix that changes behavior,
+  instead of `council`.
+- Delegates run on Opus 5.5 `medium`, set explicitly.
+- Shared resources (ADR numbers, `releases.json`) are assigned up front, and
+  `scripts/slot` shares builds and emulators so the PC doesn't run out of memory.
+
+A local delegate runs only in its orchestrator's project, so from the chat hub
+the skill first launches one orchestrator thread in the right project.
 
 Model for the orchestrator itself: Fable 5.2 `low`, or Opus 5.5 `medium` to
 save usage. Skip Opus `high`. Artificial Analysis Intelligence Index (checked
