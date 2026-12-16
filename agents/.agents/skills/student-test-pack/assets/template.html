@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Grade 0 Subject: Piece</title>
+<style>
+/* class on <body>: "guide" (study guide, answer key, worked solutions) or "paper" (practice paper) */
+@page { size: A4; margin: 15mm; }
+* { box-sizing: border-box; }
+body { margin: 0; line-height: 1.42; color: #1d2433; }
+body.guide { font: 10.5pt/1.45 "Inter", "Helvetica Neue", Arial, sans-serif; }
+body.paper { font: 12pt/1.3 "Times New Roman", Times, serif; color: #000; }
+p { margin: 1.4mm 0; } ul, ol { margin: 1mm 0 1.5mm; padding-left: 6mm; } li { margin: .6mm 0; }
+.page-break { break-before: page; } svg text { font-family: Arial, sans-serif; }
+.fig { text-align: center; margin: 2mm 0; break-inside: avoid; }
+.frac { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; font-size: .92em; line-height: 1.1; margin: 0 2px; }
+.frac > span:first-child { border-bottom: 1px solid currentColor; padding: 0 2px; }
+table { border-collapse: collapse; width: 100%; margin: 2mm 0 3mm; } tr { break-inside: avoid; }
+th, td { border: 1px solid #b9c2d0; padding: 1.4mm 2mm; text-align: left; vertical-align: top; }
+
+/* guide */
+.guide h1 { font-size: 20pt; margin: 0 0 1mm; color: #12305a; } .guide .sub { color: #5a6578; margin: 0 0 5mm; }
+.guide h2 { font-size: 13.5pt; color: #fff; background: #12305a; padding: 2mm 3.5mm; border-radius: 2mm; margin: 6mm 0 3mm; break-after: avoid; }
+.guide h3 { font-size: 11.5pt; color: #12305a; margin: 4mm 0 1.5mm; break-after: avoid; }
+.guide th { background: #e8eef7; color: #12305a; }
+.box { border-left: 4px solid #12305a; background: #f3f5fa; border-radius: 0 2mm 2mm 0; padding: 2.5mm 3.5mm; margin: 2.5mm 0; break-inside: avoid; }
+.box.key { border-color: #2f8a46; background: #eef6ee; } .box.trap { border-color: #d2452f; background: #fff1ef; } .box.learn { border-color: #d59a00; background: #fff8e1; }
+.answer { display: inline-block; font-weight: 700; color: #23703a; background: #eef6ee; border: 1px solid #a9cfb2; padding: .6mm 2.5mm; margin-top: 1mm; }
+
+/* paper */
+.paper h1 { font-size: 16pt; text-align: center; margin: 0 0 1mm; } .paper .sub { text-align: center; font-size: 11pt; }
+.names { display: flex; justify-content: space-between; border-bottom: 1px solid #000; padding: 2mm 0; margin-bottom: 3mm; font-size: 11pt; }
+.instr { border: 1px solid #000; padding: 2mm 3mm; margin-bottom: 4mm; font-size: 10.5pt; }
+.sec { font-weight: bold; font-size: 13pt; border-bottom: 1.5px solid #000; margin: 5mm 0 3mm; padding-bottom: 1mm; break-after: avoid; }
+.q, .part { display: grid; grid-template-columns: 8mm 1fr; margin-bottom: 3mm; } .part, .mc { break-inside: avoid; } .q > b:first-child { font-weight: bold; }
+.mc { display: grid; grid-template-columns: 8mm 1fr 9mm; margin-bottom: 3mm; } .mc .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 1mm 5mm; margin-top: 1mm; }
+.mc .sq { width: 7mm; height: 6mm; border: 1px solid #000; align-self: end; }
+.line { border-bottom: 1.2px dotted #000; height: 8.5mm; } .ans { text-align: right; margin-top: 8mm; } .ans i { display: inline-block; width: 60mm; border-bottom: 1.2px dotted #000; }
+.total { text-align: right; font-weight: bold; font-size: 11pt; }
+.paper table th, .paper table td { border-color: #000; }
+</style></head>
+<!-- TEMPLATE-SAMPLE: delete this comment and everything in the body, then write the piece -->
+<body class="guide">
+<h1>Grade 0 Subject Study Guide</h1><p class="sub">Topic 1 · Topic 2</p>
+<div class="box key"><b>The ideas that get the most marks</b><ol><li>…</li></ol></div>
+<h2>1 · Topic</h2><h3>Worked example</h3>
+<div class="box"><ol><li>Step and why it works.</li></ol><span class="answer">Answer: …</span></div>
+<div class="box trap"><b>Trap:</b> …</div><div class="box learn"><b>Learn word for word:</b> …</div>
+
+<!-- practice paper: <body class="paper"> -->
+<h1>Grade 0 Subject · Practice Paper</h1><div class="sub">Topics</div>
+<div class="names"><span>Name: …</span><span>Date: ……</span><span>Score: …… / 0</span></div>
+<div class="instr">Answer <b>all</b> questions. Marks are in brackets [ ].</div>
+<div class="sec">Section A · Multiple choice</div>
+<div class="mc"><b>1</b><div>Question?<div class="opts"><div><b>A</b> …</div><div><b>B</b> …</div><div><b>C</b> …</div><div><b>D</b> …</div></div></div><div class="sq"></div></div>
+<div class="sec">Section B</div>
+<div class="q"><b>2</b><div>Stem.<div class="part"><span>(a)</span><div>Part.<div class="ans"><i></i> [1]</div></div></div></div></div>
+<div class="total">[Total: 0]</div>
+</body></html>

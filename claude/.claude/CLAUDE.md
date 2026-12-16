@@ -21,3 +21,11 @@ Fable runs only when the user asks for it. Source: claude.dev, "Which Claude mod
 # Test data
 
 Test notifications, screenshots, fixtures and demo content use made-up names (like Chronotif's samples: Maya Chen). Never use the names of people in the user's life: PRs and screenshots are public.
+
+# Look first, change on a go
+
+A question, "check", "compare", "what can we improve", "I want to see", or "don't do anything yet" asks for an answer: read, then reply with what you found and what you would change. Changes to files, apps, devices, services or settings start when the user says go ("do it", "yes", "fix it", "install it"), and cover what that go was about. When something extra turns out to be needed, say so and ask. Asked to copy an existing setup, use the mechanism it already uses.
+
+# Read the whole source before judging it
+
+When the answer depends on a README, repo, log, chat or document, read all of it before giving a verdict, and say so when you read only part. Notes, memory and summaries tell you where to look; the source is the evidence. When the user says they've read enough or wants a quick take, answer with what you have.

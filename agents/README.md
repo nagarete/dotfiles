@@ -34,8 +34,11 @@ linked to `~/.claude/CLAUDE.md` (see the last section).
 | Skills | Source | Our changes |
 | --- | --- | --- |
 | `orchestrate` | Ours (2026-12-10) | See below |
+| `teach-lite` | Ours (2026-12-14), a chat-only cut of `teach` | Recaps a thread, PR or diff in plain words, ends with one check question, runs `unslop` before sending |
+| `student-test-pack` | Ours (2026-12-16) | Printable answer keys, study guides and practice papers; `scripts/build-pdf.sh` builds the PDFs and page images |
+| `install-android-locally` | Ours (2026-10-26, for Codex), rewritten for Claude 2026-12-16 | Adds wireless debugging and an after-install report |
 | `dotenvx`, `leaving-pr-comments`, `modernize`, `screenshots`, `takeover`, `weigh-comments` | [narasaka/skills](https://github.com/narasaka/skills) `af84c86` (mostly adapted from Theo's [tstack](https://github.com/t3dotgg/tstack)) | `takeover`: watches PRs with T3's `watch_pull_request` instead of the removed `babysit-pr` |
-| `file-pr` | narasaka/skills `af84c86` | Verification section from tstack `1a1d7b0`; watches PRs with `watch_pull_request` |
+| `file-pr` | narasaka/skills `af84c86` | Verification section from tstack `1a1d7b0`; watches PRs with `watch_pull_request`; one concern per PR with the diff size explained, and before/after for visible changes (2026-12-16) |
 | `catch-up` | tstack `1a1d7b0` | None |
 | `create-verification-skill`, `maintain-verification-skill` | [cursor/plugins pstack](https://github.com/cursor/plugins/tree/main/pstack) `e8c120c` | Project skills go in `.claude/skills/`; phones and emulators are driven through T3's device tools |
 | `unslop` | cursor/plugins pstack (older version) | Auto-invoked for every reply |
@@ -54,8 +57,8 @@ linked to `~/.claude/CLAUDE.md` (see the last section).
   - `cua-driver`: <https://github.com/trycua/cua> installer.
   - `reverse-engineer-anything`: <https://github.com/morluto/rea>.
   - `agent-browser`: `npx skills add vercel-labs/agent-browser --skill agent-browser`.
-- **Private.** A work skill stays out because this repo is public. It lives in
-  `~/.claude/skills/` and syncs from claude.ai.
+- **Private.** Work and personal skills stay out because this repo is public. They
+  live in `~/.claude/skills/`; the work email skill also syncs from claude.ai.
 - **Removed.**
   - 2026-12-10: `ticket` (needed Linear and the removed `full-stop`; source
     narasaka/skills `af84c86`), `council` (never used; untouched copy in

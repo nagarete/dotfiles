@@ -9,6 +9,19 @@ Before filing, check whether a PR for this branch already exists. Review the
 diff locally against the base branch (usually `origin/main`) to make sure its
 contents match the goal.
 
+One PR holds one concern. Run `git diff --stat <base>...HEAD` and account for
+every file in it:
+
+- Work from another branch showing up means the base is wrong. If this PR builds
+  on an unmerged one, set that branch as the base (a stacked PR) and link it in
+  the description. Otherwise rebase so only this PR's commits remain.
+- A second feature or an unrelated fix goes in its own PR.
+- Generated files (migration snapshots, lockfiles) can dwarf the real change.
+  Say so in the description: "22k lines, 18k of them generated Drizzle
+  snapshots; the change to review is in `src/…`".
+
+Tell the user the size and what makes it up when you give them the link.
+
 PR titles usually become commit messages, so follow the repository's title
 conventions. Look at recently merged PRs and Git history for examples. Prefer a
 concise, human-readable title that explains why the change matters:
@@ -42,6 +55,10 @@ Include a short Verification section saying how you proved the change: the
 project's `verify-<app>` skill run with its screenshots, repro command output,
 a test run, or before/after captures. When no permanent test cleared the
 repo's bar, write `Tests kept: none` and show the proof instead.
+
+A change to anything the user sees (screens, wording, website copy) shows
+before and after side by side in the description. Capture "before" from the base
+branch.
 
 Never attribute the PR title, description, or commits to an AI. No model or harness names, "Created
 with", "Generated with", or 🤖 lines, and no `Co-Authored-By` trailers for an
