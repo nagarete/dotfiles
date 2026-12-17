@@ -5,7 +5,8 @@ description: Run this thread as the orchestrator, with one T3 delegate per piece
 
 <!-- Our own skill (2026-12-10), built from the Dec 8 2026 Chronotif run.
      2026-12-16: workers, fixes, stacked PRs, wake-ups and merging now follow
-     narasaka's `orchestrate`. See ~/dotfiles/agents/README.md. -->
+     narasaka's `orchestrate`.
+     2026-12-17: web runs no longer get Android's limits. See ~/dotfiles/agents/README.md. -->
 
 # Orchestrate
 
@@ -17,32 +18,42 @@ Invoking this skill is the user's request for delegates and their permission to 
 
 ## 1. Plan
 
-Split the request into **items**: each one PR with one purpose and its own proof. Find the **shared resources** siblings would collide on (ADR numbers, migration numbers, a changelog or release-notes entry, the same file) and assign each to one item up front. Set a merge order. When an item builds on another, **stack** them: its base is the other item's branch.
+Split the request into **items**: each one PR with one purpose and its own proof, or one piece of research or drafting with its file pushed to a branch. Find the **shared resources** siblings would collide on (ADR numbers, migration numbers, a changelog or release-notes entry, the same file) and assign each to one item up front. Set a merge order. When an item builds on another, **stack** them: its base is the other item's branch.
 
 Mark the items that need **grilling**: a design choice the request leaves open and the user would care about.
 
+### Parallelism
+
+**Launch every item that can start now, all at once.** What limits a run is Android emulators and Gradle builds, never the number of agents: an agent is about 0.6 GB and almost no CPU, since the model runs elsewhere. On Dec 17, ten agents on a web project left this PC (12 threads, 32 GB) at a load of 2.5 with 11 GB free.
+
+Look for work hiding behind a wait. When an item waits on the user's approval or on another item, split off the part that doesn't: research, drafts, content, test data, a refactor both need. That part starts now as its own item. Hold back only work that would be built on a guess, and say in Status what it waits for.
+
 ### Capacity
 
-Before launching, measure what this machine can run at once, whatever the project is. On Dec 13, seven Chronotif children each started their own Gradle build and Android emulator on the 31 GB PC, and two were killed for running out of memory. A web project hits the same wall with seven dev servers and seven test runs.
+Memory and CPU limit **builds** (anything run to completion: a compile, the full test suite, typecheck, a production bundle) and **test environments** (anything long-running to test against: a dev server, a local stack, an emulator). The **orchestrator starts and owns the environments**. Children never start their own, even when the project's verify skill says each worktree does: the orchestrator's environments replace that step.
 
-Two kinds of load matter:
+First pick the run's weight:
 
-- **Builds**: anything a child runs to completion: a compile, the test suite, typecheck, lint, a production bundle.
-- **Test environments**: anything long-running a child tests against: an Android emulator, an iOS simulator, a dev server with hot reload, a local database or staging stack. The **orchestrator starts and owns these**. Children never start their own, even when the project's verify skill says each worktree does: the orchestrator's environments replace that step.
+| | **Light**: web, back end, CLI, library, content | **Heavy**: Android, iOS |
+| --- | --- | --- |
+| Environments | one per item that builds UI or an API, up to 4 | one emulator on the whole machine, shared in turn |
+| Build slots | 4, fewer only when memory is short | 1 or 2 |
+| One build | 1.5 GB | 4 GB (Gradle) |
+| One environment | 1.5 GB (dev server) | 4.5 GB (emulator) |
 
-Steps:
+A project's own measured numbers, in its `verify-<app>` skill or AGENTS.md, replace these.
 
-1. Check `free -m` (the `available` column), `nproc`, what is already running (`adb devices`, `ss -ltnp` for dev servers) and model servers (`llama-server`, anything holding GPU memory). Never stop a model server: count its memory as taken.
-2. Find the project's costs in its `verify-<app>` skill, AGENTS.md or memory. Without numbers there, measure one build (`/usr/bin/time -v <build>`, max resident size) or assume: Gradle or Xcode build 4 GB, Android emulator 4.5 GB, Node/Vite/Next build 1.5 GB, dev server 1 GB. Keep 4 GB free for the desktop.
-3. **Environments**: start at most one per two items that need one, and never more than memory allows after one build slot. Use the project's own start command, run from a **stage**: a spare worktree of the base branch that you create (`git worktree add --detach <path> origin/main`). A dev server runs there with hot reload, so a child shows its code by loading its commit into the stage, not by starting a server. An emulator or simulator doesn't need a stage: the child builds in its own worktree and installs onto it. What to start, by kind of project:
-   - **Web front end**: the dev server in each stage on its own port (`npm run dev -- --port 5174`, `vite --port 5174`). Children test it in a browser (preview tools, agent-browser) against the URL.
-   - **Back end or full stack**: the stack in each stage with its own ports and name (`docker compose -p stage1 up -d`, a seeded local database per stage). Register the API URL.
-   - **Android or iOS app**: emulators or simulators, booted with the project's own command. Register the serial or UDID.
-   - **CLI or library**: usually nothing long-running. Register build slots only.
-4. **Build slots**: `(available − environments' memory − 4 GB) ÷ one build's memory`, rounded down, at most `nproc ÷ 3`, at least 1.
-5. Register both with `~/.agents/skills/orchestrate/scripts/slot setup <builds> <env>[=<stage>] …`. Examples: `slot setup 3 emulator-5554 emulator-5556`, `slot setup 2 http://localhost:5173=$HOME/prog/x/.stage-1 http://localhost:5174=$HOME/prog/x/.stage-2`. `slot status` shows who holds what.
+1. **Check the fit.** From `available` in `free -m`, take 4 GB for the desktop, 0.6 GB per agent, the environments and the build slots. When it doesn't fit, cut build slots first (down to 1), then environments (down to 1), and agents last. Never stop a model server (`llama-server`) to make room; `available` already leaves its memory out.
+2. **Start the environments** with the project's own start command.
+   - **Web or back end**: each runs from a **stage**, a spare worktree of the base branch (`git worktree add --detach <path> origin/main`), on its own port (`vite --port 5174`) or stack name (`docker compose -p stage1 up -d`) with its own local database. A child shows its code by loading its commit into the stage, and hot reload does the rest.
+   - **Android**: no stage, since the child installs its own build. Use AVD `chronotif36` (Android 16), or `chronotif37` (Android 17) when an item needs it, switching once the current one is free. If one is already running, register that one. On Dec 13, seven children each with their own Gradle build and emulator ran this PC out of memory.
+   - **iOS**: a simulator, also without a stage. Register its UDID.
+   - **CLI, library or content**: none.
+3. **Register them** with `~/.agents/skills/orchestrate/scripts/slot setup <builds> <env>[=<stage>] …`, such as `slot setup 4 http://localhost:5174=$HOME/prog/x-stage-1 http://localhost:5175=$HOME/prog/x-stage-2` or `slot setup 1 emulator-5554`. To grow a run that is already going, use `slot builds <n>` and `slot add <env>=<stage>`: `setup` would drop the locks children hold.
 
-Tell the user the numbers in one line ("2 dev servers, 3 build slots, 9 GB to spare") before launching. Builds over the limit queue by themselves through `slot build`, so launch every item at once. When no item needs a test environment, register build slots only.
+**A fixed port or shared file limits one command, not the run.** When two copies of a command would collide (Playwright on port 4173), keep the build slots and put `slot build --only e2e <cmd>` in the briefs for that command. Only copies of it then wait for each other.
+
+Tell the user the numbers in one line ("9 agents, 2 dev servers, 4 build slots, 5 GB to spare") before launching.
 
 Mark an item a **spike** when its core question can't be answered in the project's test environment: real hardware, a third-party service, production data. A spike delegate builds the smallest thing that answers the question, with logging and without settings UI, ADR or PR. The user tries it, and a spike that works becomes a normal item.
 
@@ -55,7 +66,7 @@ Done when every part of the request maps to an item, and each item has a branch 
 Call `delegate_task` once per item, in parallel where bases allow. A stacked item starts once the branch under it is pushed.
 
 - `title`: `<Project>: <item>`.
-- `isolation`: `worktree`. `mode`: `async`. `role`: `implementation`.
+- `isolation`: `worktree`. `mode`: `async`. `role`: `implementation`, or `research` for a research item.
 - `target`: Opus 5.5 at effort `medium`, unless the user names another. Always pass it, because a delegate otherwise inherits the orchestrator's model. Read the provider instance and option ids from `orchestrator_capabilities`. When an item looks hard, launch it the same way and flag it under Status, so the user can ask for Fable 5.2.
 - `task`: the brief. The delegate sees nothing else.
 
@@ -66,8 +77,8 @@ Each brief carries:
 - The goal, the scope, and what is out of scope.
 - Its branch, its base and the shared resources it owns ("your ADR is 0040"). The worktree starts from the orchestrator's commit, so the first step is `git fetch origin && git switch -c <branch> origin/<base>`.
 - Read the project's AGENTS.md or CLAUDE.md first and follow it. Run the project's checks. Prove the change with the project's `verify-<app>` skill, or by running the real thing where there is none, with screenshots or output and test data shaped like what the real source sends.
-- **Shared machine.** Write this into the brief with the real commands filled in. Run every build, test suite and full check through `~/.agents/skills/orchestrate/scripts/slot build <cmd>`, which waits for a free build slot. Never stop a shared process: the Gradle daemon, a dev server, a model server. Don't start an emulator, simulator or dev server of your own. When it's time to test:
-  - `env=$(slot take)` waits for a free test environment and prints its id (an emulator serial, a URL).
+- **Shared machine.** Write this into the brief with the real commands filled in. Run every build, full test suite and full check through `~/.agents/skills/orchestrate/scripts/slot build <cmd>`, which waits for a free build slot. Quick checks (one test file, lint or format on the files you changed) run directly, without a slot. Never stop a shared process: the Gradle daemon, a dev server, a model server. Don't start an emulator, simulator or dev server of your own. When it's time to test:
+  - `env=$(slot take)` waits its turn for a free test environment and prints its id (an emulator serial, a URL). Finish the build first, so you hold the environment only while testing. If your shell's time limit cuts the wait short, run it again: waiting is normal, not `BLOCKED`.
   - Emulator or simulator: build in your worktree and install onto `$env`, through the project's verify tool where it takes a target (Chronotif: `EMU_SERIAL=$env emu.sh …`), otherwise with `adb -s $env` or `xcrun simctl … $env`.
   - Dev server: commit, then `slot load $env` checks your commit out in its stage, and the server reloads. If it says the lockfile changed, run the install in the stage it names. Test against the URL.
   - Undo any setting you changed on it, then `slot give $env` as soon as the screenshots are taken.
@@ -80,7 +91,9 @@ Each brief carries:
   - `QUESTION`: one decision you can't make alone, with the options and your recommendation.
   - `BLOCKED`: what stops you and what you tried.
 
-Done when every item that can start is running. Reply with the **registry**, with the link of each delegate that will grill the user, and end the turn.
+A research or drafting item gets a shorter brief: the goal, the sources, the file to write, its branch and the final message. Leave out the shared machine, proof and PR parts.
+
+Done when every item that can start is running, and each one that isn't has a named blocker. Reply with the **registry**, with the link of each delegate that will grill the user, and end the turn.
 
 ## 3. Coordinate
 
@@ -88,7 +101,7 @@ T3 wakes this thread when a delegate finishes, so end the turn whenever nothing 
 
 - `QUESTION`: answer it yourself when the request or the code settles it. Otherwise put it to the user in full. Send the answer to the same delegate with `t3_thread_send`, the user's words unchanged. That starts a new task and returns its `taskId`.
 - `BLOCKED`: for a test environment, check `slot status` (and `adb devices`, `curl -I <url>` or the like), restart it with the project's start command from its stage, `slot clear` its lock if the holder is gone, then send the delegate on.
-- `DONE`: review it (below).
+- `DONE`: review it (below), then launch whatever it unblocked.
 
 **Fixes go to a new delegate.** A review finding, a CI failure, a conflict, a review comment, a rebase or the user's feedback each start a new `delegate_task`, never your own edit. Its brief carries the PR, the item's goal, the decisions made so far, the findings or the user's words unchanged, what merged since, and the same machine, proof and final-message rules. The branch is still checked out in the first worktree, so it works detached: `git fetch origin && git switch --detach origin/<branch>`, then `git push --force-with-lease origin HEAD:<branch>`. One delegate per branch at a time.
 

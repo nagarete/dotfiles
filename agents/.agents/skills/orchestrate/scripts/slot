@@ -7,8 +7,14 @@
 # its own server. The orchestrator sets everything up; children only call build, take, load, give.
 #
 #   slot setup <builds> [env[=stage] ...]  orchestrator: N build slots, plus the environments it
-#                                          started; `=stage` is the checkout its server runs from
-#   slot build <cmd ...>            child: run a build or full check while holding one build slot
+#                                          started; `=stage` is the checkout its server runs from.
+#                                          At most 1 Android emulator, counting any running
+#   slot builds <n>                 orchestrator: change the number of build slots mid-run
+#   slot add <env>[=stage]          orchestrator: add an environment mid-run, keeping held locks
+#   slot build [--only <name>] <cmd ...>
+#                                   child: run a build or full check while holding one build slot;
+#                                   with --only, one command of that name runs at a time (a fixed
+#                                   port, a shared file)
 #   slot take                       child: wait for a free environment, print its id
 #   slot load <env> [ref]           child: check out ref (default: this checkout's HEAD) in the
 #                                   env's stage, so its server serves your code
@@ -17,6 +23,7 @@
 #   slot clear <env>                orchestrator: free an environment whose holder is gone
 set -euo pipefail
 
+MAX_EMULATORS=1
 DIR=${ORCH_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/orchestrate}
 mkdir -p "$DIR"
 die() { echo "slot: $*" >&2; exit 1; }
@@ -31,22 +38,57 @@ alive() {
   esac
 }
 
+check_emulators() { # registered and already running emulators, each counted once
+  local emus n
+  emus=$({ printf '%s\n' "${@%%=*}"; adb devices 2>/dev/null </dev/null | cut -f1; } | grep '^emulator-' | sort -u || true)
+  n=$(grep -c . <<<"$emus" || true)
+  ((n <= MAX_EMULATORS)) || die "$n Android emulators ($(echo $emus)), at most $MAX_EMULATORS on this machine; shut down the extra ones you started"
+}
+check_stages() {
+  local a stage
+  for a in "$@"; do
+    [[ $a == *=* ]] || continue
+    stage=${a#*=}
+    [[ -d $stage/.git || -f $stage/.git ]] || die "stage $stage is not a git checkout"
+  done
+}
+register() {
+  local a
+  for a in "$@"; do
+    if [[ $a == *=* ]]; then printf '%s\t%s\n' "${a%%=*}" "${a#*=}"; else printf '%s\n' "$a"; fi >>"$DIR/envs"
+  done
+}
+
 case ${1:-} in
   setup)
     [[ ${2:-} =~ ^[1-9][0-9]*$ ]] || die "usage: slot setup <builds> [env ...]"
-    echo "$2" >"$DIR/builds"; shift 2
+    builds=$2; shift 2
+    check_emulators "$@"; check_stages "$@"
+    echo "$builds" >"$DIR/builds"
     : >"$DIR/envs"
-    for a in "$@"; do
-      id=${a%%=*}; stage=; [[ $a == *=* ]] && stage=${a#*=}
-      [[ -z $stage || -d $stage/.git || -f $stage/.git ]] || die "stage $stage is not a git checkout"
-      if [[ -n $stage ]]; then printf '%s\t%s\n' "$id" "$stage"; else printf '%s\n' "$id"; fi >>"$DIR/envs"
-    done
+    register "$@"
     rm -rf "$DIR"/env-*.lock
     echo "build slots: $(cat "$DIR/builds"); test environments: ${*:-none}" ;;
+  builds)
+    [[ ${2:-} =~ ^[1-9][0-9]*$ ]] || die "usage: slot builds <n>"
+    echo "$2" >"$DIR/builds"; echo "build slots: $2" ;;
+  add)
+    [[ -n ${2:-} && $# -eq 2 ]] || die "usage: slot add <env>[=stage]"
+    touch "$DIR/envs"
+    ! cut -f1 "$DIR/envs" | grep -qxF -- "${2%%=*}" || die "${2%%=*} is already registered"
+    check_emulators "$2" $(cut -f1 "$DIR/envs"); check_stages "$2"
+    register "$2"; echo "added $2" ;;
   build)
-    shift; (($#)) || die "usage: slot build <cmd ...>"
-    n=$(cat "$DIR/builds" 2>/dev/null || echo 1)
+    shift
+    if [[ ${1:-} == --only ]]; then
+      (($# > 2)) || die "usage: slot build --only <name> <cmd ...>"
+      name=$(key "$2"); shift 2
+      # Wait for the name before taking a slot, so waiting copies don't fill the slots.
+      exec flock "$DIR/only-$name.lock" "$0" build "$@"
+    fi
+    (($#)) || die "usage: slot build [--only <name>] <cmd ...>"
     while :; do
+      n=$(cat "$DIR/builds" 2>/dev/null || echo 1)
       for i in $(seq 1 "$n"); do
         rc=0; flock -n -E 200 "$DIR/build-$i.lock" "$@" || rc=$?
         ((rc == 200)) || exit "$rc"
@@ -91,5 +133,5 @@ case ${1:-} in
     while IFS=$'\t' read -r e stage; do
       echo "  $e${stage:+ (stage $stage)} [$(alive "$e")]: $(cat "$DIR/env-$(key "$e").lock/owner" 2>/dev/null || echo free)"
     done <"$DIR/envs" ;;
-  *) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

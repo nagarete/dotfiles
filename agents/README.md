@@ -56,6 +56,11 @@ linked to `~/.claude/CLAUDE.md` (see the last section).
   - `ardia`: installed by the Ardia browser.
   - `cua-driver`: <https://github.com/trycua/cua> installer.
   - `reverse-engineer-anything`: <https://github.com/morluto/rea>.
+    Its MCP server is off by default since 2026-12-17: it took about 360 MB in
+    every Claude session. The skill can use the CLI (`npx -y rea-agents@6.7.0`)
+    without it. For the MCP tools, run this in the project, then start a new session:
+    `claude mcp add-json rea '{"command":"npx","args":["-y","rea-agents@6.7.0","mcp"],"env":{"HOPPER_LAUNCHER_PATH":"/opt/hopper/bin/Hopper"}}' -s local`.
+    Turn it off again with `claude mcp remove rea -s local`.
   - `agent-browser`: `npx skills add vercel-labs/agent-browser --skill agent-browser`.
 - **Private.** Work and personal skills stay out because this repo is public. They
   live in `~/.claude/skills/`; the work email skill also syncs from claude.ai.
@@ -99,6 +104,12 @@ Still ours:
 - Delegates run on Opus 5.5 `medium`, set explicitly.
 - Shared resources (ADR numbers, `releases.json`) are assigned up front, and
   `scripts/slot` shares builds and emulators so the PC doesn't run out of memory.
+
+Dec 17: the memory limits came from Android runs (Gradle, emulators) and were
+holding web runs back: a WhatIsYourEgo run started three agents and one build
+slot on a nearly idle PC. The skill now launches everything that can start, and
+sizes light (web) and heavy (Android, iOS) runs separately. `slot` gained
+`builds`, `add` and `build --only`.
 
 A local delegate runs only in its orchestrator's project, so from the chat hub
 the skill first launches one orchestrator thread in the right project.
