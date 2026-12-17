@@ -26,8 +26,9 @@ done
 linked into `~`. It holds untouched copies of every skill we changed, and the
 MIT licenses of the repos we copied from (`upstream/LICENSES/`).
 
-The global `CLAUDE.md` lives in `~/dotfiles/claude/.claude/CLAUDE.md` and is
-linked to `~/.claude/CLAUDE.md` (see the last section).
+The live global `CLAUDE.md` is `/mnt/kurapika/claude-hub/global-CLAUDE.md`,
+linked to `~/.claude/CLAUDE.md`. `~/dotfiles/claude/.claude/CLAUDE.md` is a
+backup copy (see the last section).
 
 ## What's tracked here
 
@@ -143,12 +144,15 @@ save usage. Skip Opus `high`. Artificial Analysis Intelligence Index (checked
 | Opus 5.5 `high` | 52 | $3.46 | 9.5 min |
 | Fable 5.2 `low` | 54 | $3.10 | 6.2 min |
 
-## Global CLAUDE.md: subagent rules (2026-12-10)
+## Global CLAUDE.md (2026-12-10, moved 2026-12-14)
 
-`~/dotfiles/claude/.claude/CLAUDE.md` is linked to `~/.claude/CLAUDE.md`, so
-every Claude thread in every project loads it (confirmed in T3). It holds only
-the subagent rules: when a subagent is worth it, what stays in the thread, and
-which model (`haiku` / `sonnet` / the thread's own) for which job. It is based
+`~/.claude/CLAUDE.md` links to `/mnt/kurapika/claude-hub/global-CLAUDE.md`, so
+every Claude thread in every project loads it (confirmed in T3). That drive
+isn't in git, so after editing the live file, copy it here and commit:
+`cat ~/.claude/CLAUDE.md > ~/dotfiles/claude/.claude/CLAUDE.md`.
+
+Its subagent rules say when a subagent is worth it, what stays in the thread,
+and which model does which job, for subagents and T3 delegates. They are based
 on claude.dev's "Which Claude model should you build with?" (2026-11-09).
 
 Why subagents are limited to reading and review: a subagent starts with an

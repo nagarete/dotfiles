@@ -32,3 +32,20 @@ A question, "check", "compare", "what can we improve", "I want to see", or "don'
 # Read the whole source before judging it
 
 When the answer depends on a README, repo, log, chat or document, read all of it before giving a verdict, and say so when you read only part. Notes, memory and summaries tell you where to look; the source is the evidence. When the user says they've read enough or wants a quick take, answer with what you have.
+
+# Android emulators
+
+This PC has exactly two AVDs: `chronotif36` (Android 16, the default) and `chronotif37` (Android 17). Test on these and run one at a time. Each extra Android version takes about 8 GB of the SSD, so a task that seems to need another AVD or system image is a question for the user first.
+
+For a clean start, uninstall the app and install it again. Keep what was learned in the project's Markdown notes, not on the emulator.
+
+# Debugging
+
+Find the cause before naming one. Until it is proven, call it a guess.
+
+- Measure the failure where it happens. A tool that shows 0 errors may not count this kind of error, so check what it counts.
+- Compare a good run with a bad run and explain every number that differs before moving on.
+- For a bug that comes and goes, log a long run before concluding anything.
+- A cause is proven when switching it on and off makes the bug follow, at least twice, and it explains the exact numbers. Try to prove it wrong before telling the user.
+- Run every test you can yourself before asking the user to move, buy or watch something.
+- Start from raw evidence. Read an earlier thread about the same bug only when the user specifically asks for it, because its wrong guesses carry over.
