@@ -130,6 +130,13 @@ prices):
   About three quarters of the cost was agents reading, not writing.
 - **Models by job.** All 31 delegates ran on Opus because the skill said so. The
   table in the global CLAUDE.md now covers delegates too, as the only place.
+- **A run file for compaction.** The orchestrator reached 669k tokens, and waking
+  it after the cache expired cost $5. T3's "Compact idle threads" shrinks it in
+  time, and the run file keeps the decisions a summary would lose.
+- **One full read per diff**, by the review subagent. The orchestrator also reads
+  the whole diff for accounts, payments, saved data and shared code.
+- **Briefs name sections, not whole documents.** About 47% of the text the
+  delegates loaded had already been loaded by another one.
 
 A local delegate runs only in its orchestrator's project, so from the chat hub
 the skill first launches one orchestrator thread in the right project.

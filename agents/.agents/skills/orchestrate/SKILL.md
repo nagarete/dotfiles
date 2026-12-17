@@ -9,7 +9,8 @@ description: Run this thread as the orchestrator, with one T3 delegate per piece
      2026-12-17: web runs no longer get Android's limits; samples first, small
      fixes go back to the same delegate, slots resized per wave, quiet while a
      question waits; fewest delegates by default, models from the global
-     CLAUDE.md. See ~/dotfiles/agents/README.md. -->
+     CLAUDE.md; run file for compaction, one full read per diff, briefs that
+     name sections. See ~/dotfiles/agents/README.md. -->
 
 # Orchestrate
 
@@ -77,7 +78,17 @@ Mark an item a **spike** when its core question can't be answered in the project
 
 When the request comes from a customer's message, draft the acknowledgement and any question for them now, for the user to send while the delegates build.
 
-Done when every part of the request maps to an item, and each item has a branch name, a base, its shared resources and its place in the merge order.
+### Run file
+
+This thread gets compacted: T3 can shrink it while it sits idle, and a summary loses exact words. Keep what must survive in `~/.local/state/orchestrate-runs/<project>-<date>-<topic>.md`:
+
+- the request and every decision of the user, in their words
+- each item: branch, base, PR, delegate thread id, shared resources, state, and its place in the merge order
+- approved samples (by path), and review findings dismissed, with the reason
+
+Update it in the same turn something in it changes. After a compaction, read it before acting; where it and the summary differ, the file is right.
+
+Done when every part of the request maps to an item, each item has a branch name, a base, its shared resources and its place in the merge order, and the run file holds all of it.
 
 ## 2. Brief and dispatch
 
@@ -94,6 +105,7 @@ Each brief carries:
 
 - The goal, the scope, and what is out of scope.
 - Its branch, its base and the shared resources it owns ("your ADR is 0040"). The worktree starts from the orchestrator's commit, so the first step is `git fetch origin && git switch -c <branch> origin/<base>`.
+- **What to read**: the files this item needs, with the section or line range for anything long ("`docs/modules/tap-first.md`, the Attention module"), and what each is for. Pass on what you already know that it would otherwise dig for: where the code lives, the pattern to copy, what an earlier delegate found. Ask for a long document in full only when the item changes or depends on all of it. The list is a starting point: the delegate reads further when the work needs it.
 - Read the project's AGENTS.md or CLAUDE.md first and follow it. Run the project's checks. Prove the change with the project's `verify-<app>` skill, or by running the real thing where there is none, with screenshots or output and test data shaped like what the real source sends.
 - **Shared machine.** Write this into the brief with the real commands filled in. Run every build, full test suite and full check through `~/.agents/skills/orchestrate/scripts/slot build <cmd>`, which waits for a free build slot. Quick checks (one test file, lint or format on the files you changed) run directly, without a slot. A long run, such as repeating a test to catch a flaky one, goes in batches of about two minutes with a separate `slot build` for each, so others get a turn in between. Never stop a shared process: the Gradle daemon, a dev server, a model server. Don't start an emulator, simulator or dev server of your own. When it's time to test:
   - `env=$(slot take)` waits its turn for a free test environment and prints its id (an emulator serial, a URL). Finish the build first, so you hold the environment only while testing. If your shell's time limit cuts the wait short, run it again: waiting is normal, not `BLOCKED`.
@@ -136,7 +148,13 @@ When the user asks where things stand, answer with the registry from `task_statu
 
 ## 4. Review
 
-For every `DONE`, read the diff with `gh pr diff <url>`, look at the proof, and confirm it meets the item's goal and stays in scope. Then run a fresh-eyes review subagent on the diff, briefed with the goal and the code, without your own read. Findings you agree with go to a fix delegate.
+Each diff gets one full read, by a fresh-eyes review subagent. For every `DONE`:
+
+1. List the changed files (`gh pr diff <url> --name-only`) and look at the proof. Confirm they meet the item's goal and stay in scope.
+2. Run the review subagent on the diff, briefed with the goal, the scope and the code, without your own opinion. It returns each finding with its file, line and failure case, and names any part it couldn't judge.
+3. Open only the hunks behind a finding, a part it couldn't judge, or a file you didn't expect in step 1. Findings you agree with go to a fix delegate.
+
+**Read the full diff yourself as well** when it touches accounts, sign-in, payments, saved data or migrations, or code that other items build on.
 
 **A fix that changes behavior gets one fresh review of the new diff and new proof.** A wording, formatting or clean rebase doesn't. If the second review still finds a real bug, tell the user instead of starting a third round.
 
@@ -163,7 +181,7 @@ Merge it once they say it works. "The phone is disconnected" is never a reason t
 
 When the user drops an item, cancel its delegate with `task_cancel`, close its PR with a one-line reason and keep the branch.
 
-Once the last item that needs a test environment has its proof, free the machine: stop the environments you started, remove the stage worktrees, and clear the slots (`rm -rf ~/.local/state/orchestrate`).
+Once the last item that needs a test environment has its proof, free the machine: stop the environments you started, remove the stage worktrees, and clear the slots (`rm -rf ~/.local/state/orchestrate`). The run file is in `orchestrate-runs`, so it stays.
 
 ## Registry
 
