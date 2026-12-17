@@ -6,7 +6,9 @@ description: Run this thread as the orchestrator, with one T3 delegate per piece
 <!-- Our own skill (2026-12-10), built from the Dec 8 2026 Chronotif run.
      2026-12-16: workers, fixes, stacked PRs, wake-ups and merging now follow
      narasaka's `orchestrate`.
-     2026-12-17: web runs no longer get Android's limits. See ~/dotfiles/agents/README.md. -->
+     2026-12-17: web runs no longer get Android's limits; samples first, small
+     fixes go back to the same delegate, slots resized per wave, quiet while a
+     question waits. See ~/dotfiles/agents/README.md. -->
 
 # Orchestrate
 
@@ -22,11 +24,20 @@ Split the request into **items**: each one PR with one purpose and its own proof
 
 Mark the items that need **grilling**: a design choice the request leaves open and the user would care about.
 
+### Sample first
+
+When an item makes many of one kind of thing (screens, questions, lines of copy, endpoints, migrated files), or sets a style that other items will copy, what the user thinks of the first few decides all the rest. Split it in two:
+
+1. **The sample**: about three pieces, finished the way they will ship and chosen to differ from each other. Put them in front of the user as they will be used: the text in full, a screenshot or a running page.
+2. **The full set**: starts once the user approves the sample. Every brief for it quotes the approved pieces as the example to match, with the user's comments on the rejected ones word for word.
+
+Research, data and shared code that hold whatever the user says about the sample start right away. Skip the sample when the project already has an approved example, and quote that one in the briefs.
+
 ### Parallelism
 
 **Launch every item that can start now, all at once.** What limits a run is Android emulators and Gradle builds, never the number of agents: an agent is about 0.6 GB and almost no CPU, since the model runs elsewhere. On Dec 17, ten agents on a web project left this PC (12 threads, 32 GB) at a load of 2.5 with 11 GB free.
 
-Look for work hiding behind a wait. When an item waits on the user's approval or on another item, split off the part that doesn't: research, drafts, content, test data, a refactor both need. That part starts now as its own item. Hold back only work that would be built on a guess, and say in Status what it waits for.
+Look for work hiding behind a wait. When an item waits on the user's approval or on another item, split off the part that doesn't: research, drafts, content, test data, a refactor both need. That part starts now as its own item. Hold back only work that would be built on a guess, including a full set whose sample isn't approved yet, and say in Status what it waits for.
 
 ### Capacity
 
@@ -49,7 +60,8 @@ A project's own measured numbers, in its `verify-<app>` skill or AGENTS.md, repl
    - **Android**: no stage, since the child installs its own build. Use AVD `chronotif36` (Android 16), or `chronotif37` (Android 17) when an item needs it, switching once the current one is free. If one is already running, register that one. On Dec 13, seven children each with their own Gradle build and emulator ran this PC out of memory.
    - **iOS**: a simulator, also without a stage. Register its UDID.
    - **CLI, library or content**: none.
-3. **Register them** with `~/.agents/skills/orchestrate/scripts/slot setup <builds> <env>[=<stage>] …`, such as `slot setup 4 http://localhost:5174=$HOME/prog/x-stage-1 http://localhost:5175=$HOME/prog/x-stage-2` or `slot setup 1 emulator-5554`. To grow a run that is already going, use `slot builds <n>` and `slot add <env>=<stage>`: `setup` would drop the locks children hold.
+3. **Register them** with `~/.agents/skills/orchestrate/scripts/slot setup <builds> <env>[=<stage>] …`, such as `slot setup 4 http://localhost:5174=$HOME/prog/x-stage-1 http://localhost:5175=$HOME/prog/x-stage-2` or `slot setup 1 emulator-5554`.
+4. **Resize with every wave.** Each time you launch more delegates, run `slot status` and check the fit again with the new number of agents. Then set the result with `slot builds <n>` and `slot add <env>=<stage>`, which keep the locks children hold (`setup` drops them).
 
 **A fixed port or shared file limits one command, not the run.** When two copies of a command would collide (Playwright on port 4173), keep the build slots and put `slot build --only e2e <cmd>` in the briefs for that command. Only copies of it then wait for each other.
 
@@ -77,7 +89,7 @@ Each brief carries:
 - The goal, the scope, and what is out of scope.
 - Its branch, its base and the shared resources it owns ("your ADR is 0040"). The worktree starts from the orchestrator's commit, so the first step is `git fetch origin && git switch -c <branch> origin/<base>`.
 - Read the project's AGENTS.md or CLAUDE.md first and follow it. Run the project's checks. Prove the change with the project's `verify-<app>` skill, or by running the real thing where there is none, with screenshots or output and test data shaped like what the real source sends.
-- **Shared machine.** Write this into the brief with the real commands filled in. Run every build, full test suite and full check through `~/.agents/skills/orchestrate/scripts/slot build <cmd>`, which waits for a free build slot. Quick checks (one test file, lint or format on the files you changed) run directly, without a slot. Never stop a shared process: the Gradle daemon, a dev server, a model server. Don't start an emulator, simulator or dev server of your own. When it's time to test:
+- **Shared machine.** Write this into the brief with the real commands filled in. Run every build, full test suite and full check through `~/.agents/skills/orchestrate/scripts/slot build <cmd>`, which waits for a free build slot. Quick checks (one test file, lint or format on the files you changed) run directly, without a slot. A long run, such as repeating a test to catch a flaky one, goes in batches of about two minutes with a separate `slot build` for each, so others get a turn in between. Never stop a shared process: the Gradle daemon, a dev server, a model server. Don't start an emulator, simulator or dev server of your own. When it's time to test:
   - `env=$(slot take)` waits its turn for a free test environment and prints its id (an emulator serial, a URL). Finish the build first, so you hold the environment only while testing. If your shell's time limit cuts the wait short, run it again: waiting is normal, not `BLOCKED`.
   - Emulator or simulator: build in your worktree and install onto `$env`, through the project's verify tool where it takes a target (Chronotif: `EMU_SERIAL=$env emu.sh …`), otherwise with `adb -s $env` or `xcrun simctl … $env`.
   - Dev server: commit, then `slot load $env` checks your commit out in its stage, and the server reloads. If it says the lockfile changed, run the install in the stage it names. Test against the URL.
@@ -103,9 +115,14 @@ T3 wakes this thread when a delegate finishes, so end the turn whenever nothing 
 - `BLOCKED`: for a test environment, check `slot status` (and `adb devices`, `curl -I <url>` or the like), restart it with the project's start command from its stage, `slot clear` its lock if the holder is gone, then send the delegate on.
 - `DONE`: review it (below), then launch whatever it unblocked.
 
-**Fixes go to a new delegate.** A review finding, a CI failure, a conflict, a review comment, a rebase or the user's feedback each start a new `delegate_task`, never your own edit. Its brief carries the PR, the item's goal, the decisions made so far, the findings or the user's words unchanged, what merged since, and the same machine, proof and final-message rules. The branch is still checked out in the first worktree, so it works detached: `git fetch origin && git switch --detach origin/<branch>`, then `git push --force-with-lease origin HEAD:<branch>`. One delegate per branch at a time.
+**Fixes go to a fix delegate**, never your own edit: a review finding, a CI failure, a conflict, a review comment, a rebase or the user's feedback. Collect the fixes that are ready for one branch and send them as one batch. Who gets it:
 
-**You own every PR's watch.** Call `watch_pull_request` with `until: "merged"` on each PR once it is filed. When a PR merges or a base moves, tell each affected sibling at once: what merged, its commit, what to rebase onto, and any shared resource that changed hands. Message a running delegate with `t3_thread_send`. For a finished one, start a fix delegate.
+- **The delegate that last worked on the branch**, when it finished less than an hour ago and the batch stays within the files it worked on. Its context is still cached, so it skips reading the project again. Send the batch with `t3_thread_send`. It already has the brief, so write only the findings or the user's words unchanged, what merged since, `git fetch` and the branch's current head to start from, the checks to rerun and the same final-message rules.
+- **A new `delegate_task`** otherwise, and when the last one got the same fix wrong once. Its brief carries the PR, the item's goal, the decisions made so far, the findings or the user's words unchanged, what merged since, and the same machine, proof and final-message rules. The branch is still checked out in the first worktree, so it works detached: `git fetch origin && git switch --detach origin/<branch>`, then `git push --force-with-lease origin HEAD:<branch>`.
+
+One delegate per branch at a time. Reviews always get fresh eyes (section 4).
+
+**You own every PR's watch.** Call `watch_pull_request` with `until: "merged"` on each PR once it is filed. When a PR merges or a base moves, tell each affected sibling at once: what merged, its commit, what to rebase onto, and any shared resource that changed hands. Message a running delegate with `t3_thread_send`. For a finished one, use a fix delegate.
 
 **Stacks.** Join the PRs with `gh stack link <bottom PR> <next PR> …`, which needs no local state. These repos squash, so after a lower PR merges, the fix delegate moves the next one with `git rebase --onto origin/main <old head of the lower branch>` and checks that its PR now targets `main`. If `gh stack` is refused on the repo, plain PRs based on each other's branches work the same way.
 
@@ -144,7 +161,7 @@ Once the last item that needs a test environment has its proof, free the machine
 
 ## Registry
 
-The registry is the fixed block that ends **every** turn of this thread, and the turn's last message holds nothing else.
+The registry is the fixed block that ends every turn of this thread, except the quiet turns below, and the turn's last message holds nothing else.
 
 The user sees only that last message: T3 folds everything written before a tool call into "Worked for …". So write the registry last, and put every question, answer and test card inside it.
 
@@ -164,6 +181,7 @@ Expect: the panel never flashes before the home screen
 - **Status**: one line per item: its PR number or name, what is happening, and who it waits on. Link the PR and the delegate (`link`) once per item. States: grilling (with why), working, reviewing, fixing, needs your test, merged, closed.
 - **Your move**: exactly one thing: a question with lettered options and your recommendation, a test card, a delegate to open for grilling, or "Nothing, I'll ping you."
 - **One thing at a time.** When several items wait on the user, ask the most urgent and list the rest as "Next: …" in one line.
+- **Quiet turns.** A wake that leaves the user's decision as it was (a delegate finished other work, a check passed, a bot commented) ends with one plain line and no registry: "Search filters are built. My question about #12 still stands." Send a new registry when the pending question changes or is settled, something new needs the user, or a piece they were waiting for is ready. Keep the pending question's letters and meaning the same until it is answered, because their reply may cross with your message. When a reply quotes an older message, it answers that message's question.
 - **When the user asked something**, answer it in plain words in two or three sentences, right above Status.
 - **Details only on request**: what each fix changed, review findings, diffs, SHAs, CI job names.
 

@@ -85,7 +85,8 @@ Like narasaka's:
 
 - One `delegate_task` child per PR, in its own worktree. T3 wakes the
   orchestrator when a child finishes, so children no longer have to ping it.
-- Every fix, rebase and CI failure goes to a new delegate with the findings.
+- Fixes, rebases and CI failures go to a delegate, never the orchestrator. Ours
+  reuses the delegate that just finished when the fix is small (Dec 17, below).
 - Dependent PRs are stacked (`gh stack link`), and siblings are told at once
   when something merges.
 - The orchestrator merges on its own when the merge gate passes (adapted from
@@ -110,6 +111,18 @@ holding web runs back: a WhatIsYourEgo run started three agents and one build
 slot on a nearly idle PC. The skill now launches everything that can start, and
 sizes light (web) and heavy (Android, iOS) runs separately. `slot` gained
 `builds`, `add` and `build --only`.
+
+Also Dec 17, after reviewing that whole run (50 sessions, about $128 at API
+prices):
+
+- **Sample first.** About $17 went on rewording questions, because every set was
+  drafted before the user had seen one.
+- **Small fixes return to the same delegate** within the hour its cache lasts.
+  New delegates kept opening files the previous one had just read.
+- **Slots are resized with every wave**, and long repeat tests run in batches.
+  The run kept its first setting of one slot, and a short check waited 6 minutes.
+- **Quiet turns.** The same merge question was sent six times in 7 minutes, and
+  two answers crossed with newer messages.
 
 A local delegate runs only in its orchestrator's project, so from the chat hub
 the skill first launches one orchestrator thread in the right project.
