@@ -8,13 +8,16 @@ Any thread may spawn subagents, including threads an orchestrator started. A sub
 
 Keep in this thread: work that takes a few tool calls, material this thread has already read (a subagent can't use this thread's prompt cache and pays full price to read it again), a chain of steps that each need the last one's result, and every code edit and judgment call. Code that needs a second worker becomes its own T3 thread, not a subagent.
 
-Pick the subagent's model by the job:
+Pick the model by the job, for subagents and for T3 delegates (`delegate_task`). Use the cheapest one that does the job well:
 
 | Job | `model` |
 | --- | --- |
-| Find files, read logs, summarize, broad brainstorm fan-out | `haiku` |
-| Research that has to be right, investigation, review, drafting | `sonnet` |
-| Anything else | omit (runs on this thread's model) |
+| Find files, read pages and logs, summarize, broad brainstorm fan-out, exact edits a test or search can check | `haiku` |
+| Research that has to be right, investigation, review, drafting, rewording, building from an approved pattern | `sonnet` |
+| New designs, shared code, saved data, accounts, hard bugs | `opus` |
+| Anything else | subagent: omit (runs on this thread's model); delegate: `opus` |
+
+When a model gets the same thing wrong once, the next one up takes over.
 
 Fable runs only when the user asks for it. Source: claude.dev, "Which Claude model should you build with?" (Nov 2026).
 

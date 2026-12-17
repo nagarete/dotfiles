@@ -8,7 +8,8 @@ description: Run this thread as the orchestrator, with one T3 delegate per piece
      narasaka's `orchestrate`.
      2026-12-17: web runs no longer get Android's limits; samples first, small
      fixes go back to the same delegate, slots resized per wave, quiet while a
-     question waits. See ~/dotfiles/agents/README.md. -->
+     question waits; fewest delegates by default, models from the global
+     CLAUDE.md. See ~/dotfiles/agents/README.md. -->
 
 # Orchestrate
 
@@ -33,11 +34,16 @@ When an item makes many of one kind of thing (screens, questions, lines of copy,
 
 Research, data and shared code that hold whatever the user says about the sample start right away. Skip the sample when the project already has an approved example, and quote that one in the briefs.
 
-### Parallelism
+### How many delegates
 
-**Launch every item that can start now, all at once.** What limits a run is Android emulators and Gradle builds, never the number of agents: an agent is about 0.6 GB and almost no CPU, since the model runs elsewhere. On Dec 17, ten agents on a web project left this PC (12 threads, 32 GB) at a load of 2.5 with 11 GB free.
+**Use the fewest delegates that still give each piece of work proper attention.** Every new delegate pays to learn the project from nothing, which on Dec 17 was the largest part of a $128 run.
 
-Look for work hiding behind a wait. When an item waits on the user's approval or on another item, split off the part that doesn't: research, drafts, content, test data, a refactor both need. That part starts now as its own item. Hold back only work that would be built on a guess, including a full set whose sample isn't approved yet, and say in Status what it waits for.
+- **Group similar work.** Pieces that follow one pattern or touch the same files are one item, done one after another by one delegate. It keeps what it learned, and nothing has to be joined afterwards.
+- **Split** when the pieces need different knowledge, different models or separate PRs, or when one delegate would have to hold too much to do them well.
+- **Independent items run side by side**, as far as Capacity allows. An item that would be built on a guess, including a full set whose sample isn't approved yet, waits, and Status says what for.
+- **Go wide** (one delegate per piece, with research and drafts started ahead of approvals) when the user says speed matters more than usage. If that means building ahead of an unapproved sample, tell them what may have to be redone.
+
+Ask for as much research and checking as the decision needs, and say in the brief where to stop.
 
 ### Capacity
 
@@ -79,7 +85,7 @@ Call `delegate_task` once per item, in parallel where bases allow. A stacked ite
 
 - `title`: `<Project>: <item>`.
 - `isolation`: `worktree`. `mode`: `async`. `role`: `implementation`, or `research` for a research item.
-- `target`: Opus 5.5 at effort `medium`, unless the user names another. Always pass it, because a delegate otherwise inherits the orchestrator's model. Read the provider instance and option ids from `orchestrator_capabilities`. When an item looks hard, launch it the same way and flag it under Status, so the user can ask for Fable 5.2.
+- `target`: the model from the job table in the global `CLAUDE.md` (Subagents), at effort `medium`, unless the user names another. Always pass it, because a delegate otherwise inherits the orchestrator's model. An item that mixes jobs gets the model its hardest part needs. Read the provider instance and option ids from `orchestrator_capabilities`. When an item looks hard, launch it on Opus and flag it under Status, so the user can ask for Fable 5.2.
 - `task`: the brief. The delegate sees nothing else.
 
 Use `delegate_task` for this, not the native `Agent` tool: native subagent threads are read-only, so the user can't be grilled in them.

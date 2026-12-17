@@ -102,7 +102,8 @@ Still ours:
   a test card. Releases always need the user's go.
 - One Claude review per diff, plus one more after a fix that changes behavior,
   instead of `council`.
-- Delegates run on Opus 5.5 `medium`, set explicitly.
+- Delegates get their model from the job table in the global CLAUDE.md, at
+  effort `medium`, set explicitly.
 - Shared resources (ADR numbers, `releases.json`) are assigned up front, and
   `scripts/slot` shares builds and emulators so the PC doesn't run out of memory.
 
@@ -123,6 +124,11 @@ prices):
   The run kept its first setting of one slot, and a short check waited 6 minutes.
 - **Quiet turns.** The same merge question was sent six times in 7 minutes, and
   two answers crossed with newer messages.
+- **Fewest delegates by default**, with similar work grouped. This replaces
+  "launch everything that can start", which now needs the user to ask for speed.
+  About three quarters of the cost was agents reading, not writing.
+- **Models by job.** All 31 delegates ran on Opus because the skill said so. The
+  table in the global CLAUDE.md now covers delegates too, as the only place.
 
 A local delegate runs only in its orchestrator's project, so from the chat hub
 the skill first launches one orchestrator thread in the right project.
