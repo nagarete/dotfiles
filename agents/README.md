@@ -88,8 +88,8 @@ Like narasaka's:
   orchestrator when a child finishes, so children no longer have to ping it.
 - Fixes, rebases and CI failures go to a delegate, never the orchestrator. Ours
   reuses the delegate that just finished when the fix is small (Dec 17, below).
-- Dependent PRs are stacked (`gh stack link`), and siblings are told at once
-  when something merges.
+- Dependent PRs are stacked, each based on the branch below it, and siblings are
+  told at once when something merges.
 - The orchestrator merges on its own when the merge gate passes (adapted from
   `full-send`). Their version merges only when told "full send"; ours treats
   running the skill as that permission, because the `verify-<app>` skills let
@@ -136,7 +136,18 @@ prices):
 - **One full read per diff**, by the review subagent. The orchestrator also reads
   the whole diff for accounts, payments, saved data and shared code.
 - **Briefs name sections, not whole documents.** About 47% of the text the
-  delegates loaded had already been loaded by another one.
+  delegates loaded had already been loaded by another one. When several need the
+  same background, one subagent reads it and saves notes for the rest (from
+  mattpocock's `implement-spec`).
+- **Rebuilt the way narasaka's is.** Ours had grown to 22,000 characters, where
+  his is 2,800 because delegates are told "follow `full-stop`" and read the rules
+  themselves. Now `SKILL.md` is only the orchestrator's job, `DELEGATE.md` is read
+  by each delegate instead of being retyped into every brief, `CAPACITY.md` is for
+  runs that build, and `PHONE-TEST.md` is for PRs only the user's phone, accounts
+  or eyes can prove. The long single-file version is dotfiles `c58dbd7`.
+
+Why one emulator at a time: on Dec 13, seven children each with their own Gradle
+build and emulator ran this PC out of memory.
 
 A local delegate runs only in its orchestrator's project, so from the chat hub
 the skill first launches one orchestrator thread in the right project.
