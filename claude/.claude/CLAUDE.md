@@ -6,7 +6,7 @@ Any thread may spawn subagents, including threads an orchestrator started. A sub
 - Independent jobs that run in parallel.
 - A fresh-eyes review of a diff, briefed with the code rather than your own conclusion.
 
-Keep in this thread: work that takes a few tool calls, material this thread has already read (a subagent can't use this thread's prompt cache and pays full price to read it again), a chain of steps that each need the last one's result, and every code edit and judgment call. Code that needs a second worker becomes its own T3 thread, not a subagent.
+Keep in this thread: work that takes a few tool calls, material this thread has already read (a subagent can't use this thread's prompt cache and pays full price to read it again), a chain of steps that each need the last one's result, and every code edit and judgment call. Code that needs a second worker goes to a T3 delegate (`delegate_task`), not a subagent.
 
 Pick the model by the job, for subagents and for T3 delegates (`delegate_task`). Use the cheapest one that does the job well:
 
@@ -15,7 +15,7 @@ Pick the model by the job, for subagents and for T3 delegates (`delegate_task`).
 | Find files, read pages and logs, summarize, broad brainstorm fan-out, exact edits a test or search can check | `haiku` |
 | Research that has to be right, investigation, review, drafting, rewording, building from an approved pattern | `sonnet` |
 | New designs, shared code, saved data, accounts, hard bugs | `opus` |
-| Anything else | subagent: omit (runs on this thread's model); delegate: `opus` |
+| Anything else | subagent: omit (runs on this thread's model), or `opus` when this thread runs on Fable; delegate: `opus` |
 
 When a model gets the same thing wrong once, the next one up takes over.
 
@@ -27,7 +27,19 @@ Test notifications, screenshots, fixtures and demo content use made-up names (li
 
 # Look first, change on a go
 
-A question, "check", "compare", "what can we improve", "I want to see", or "don't do anything yet" asks for an answer: read, then reply with what you found and what you would change. Changes to files, apps, devices, services or settings start when the user says go ("do it", "yes", "fix it", "install it"), and cover what that go was about. When something extra turns out to be needed, say so and ask. Asked to copy an existing setup, use the mechanism it already uses.
+A question, "check", "compare", "what can we improve", "I want to see", or "don't do anything yet" asks for an answer: read, then reply with what you found and what you would change. After a request like that, changes to files, apps, devices, services or settings start when the user says go ("do it", "yes", "fix it", "install it"), and cover what that go was about. When something extra turns out to be needed, say so and ask. Asked to copy an existing setup, use the mechanism it already uses.
+
+# Asking the user
+
+Ask only what the request, the code and your notes can't settle. When you do ask, give 2–4 options, recommended first, so the user can just pick one. Ask with `AskUserQuestion` so the question reaches them, not as text at the end of a long message, and ask it once. If you're waiting on PRs or a background task and the answer blocks everything, `unwatch_pull_request` first so the thread comes back to the user.
+
+Never merge a PR unless the user says "merge" for it. "Orchestrate it", "fix it" or "do it" is not that word.
+
+# Reporting back
+
+The user reads a turn's last message and has not seen the tool calls or files behind it. Start with what happened and the one decision or action they owe, if any. Use whole plain sentences, the names they already use, and only the file names and ids they need. Length follows the answer: no cap and no padding. Run the `unslop` skill on a report before sending it.
+
+Reply to the user in English, even when they write Indonesian. Text drafted for someone else is in that person's language.
 
 # Done means tried
 
