@@ -30,7 +30,7 @@ Done when every comment has a verdict with the evidence behind it, and the claim
 
 ## 3. Report
 
-Per comment, in chat: the author and a one-line quote, the verdict, the evidence, and the action you propose: fix it in this PR, a follow-up (a Linear ticket under the `ticket` skill's follow-up rule), or no change. Under each, draft the reply in the user's voice, following `leaving-pr-comments`. Keep it short, conclusion first; for a _Wrong_ verdict, explain kindly, citing the code.
+Per comment, in chat: the author and a one-line quote, the verdict, the evidence, and the action you propose: fix it in this PR, a follow-up (an issue in the repo's tracker), or no change. Under each, draft the reply in the user's voice, following `leaving-pr-comments`. Keep it short, conclusion first; for a _Wrong_ verdict, explain kindly, citing the code.
 
 Then stop and wait for the user.
 

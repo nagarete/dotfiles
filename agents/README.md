@@ -38,13 +38,14 @@ backup copy (see the last section).
 | `teach-lite` | Ours (2026-12-14), a chat-only cut of `teach` | Recaps a thread, PR or diff in plain words, ends with one check question, runs `unslop` before sending |
 | `student-test-pack` | Ours (2026-12-16) | Printable answer keys, study guides and practice papers; `scripts/build-pdf.sh` builds the PDFs and page images |
 | `install-android-locally` | Ours (2026-10-26, for Codex), rewritten for Claude 2026-12-16 | Adds wireless debugging and an after-install report |
-| `dotenvx`, `leaving-pr-comments`, `modernize`, `screenshots`, `takeover`, `weigh-comments` | [narasaka/skills](https://github.com/narasaka/skills) `af84c86` (`screenshots` synced to `db0f038` on 2026-12-18) (mostly adapted from Theo's [tstack](https://github.com/t3dotgg/tstack)) | `takeover`: watches PRs with T3's `watch_pull_request` instead of the removed `babysit-pr` |
+| `dotenvx`, `leaving-pr-comments`, `modernize`, `screenshots`, `takeover`, `weigh-comments` | [narasaka/skills](https://github.com/narasaka/skills) `af84c86` (`screenshots` synced to `db0f038` on 2026-12-18) (mostly adapted from Theo's [tstack](https://github.com/t3dotgg/tstack)) | `takeover`: watches PRs with T3's `watch_pull_request` instead of the removed `babysit-pr`. `weigh-comments`: a follow-up is an issue in the repo's tracker, because the `ticket` skill it named is removed (2026-12-18; original in `upstream/narasaka-skills/weigh-comments`) |
 | `file-pr` | narasaka/skills `af84c86` | Verification section from tstack `1a1d7b0`; watches PRs with `watch_pull_request`; one concern per PR with the diff size explained, and before/after for visible changes (2026-12-16) |
 | `prove-change` | Ours (2026-12-18) | Before and after in the running app (screenshots via `screenshots`, requests, rows or output) before a change counts as done; a table that marks each behavior `tried in app` or `tests only`. Used by `orchestrate`, `file-pr` and the global CLAUDE.md |
-| `catch-up` | tstack `1a1d7b0` | None |
+| `catch-up` | tstack `1a1d7b0` | Drop waits for the user's go: it reports the verdict first, then closes, comments and settles (2026-12-18). The rebase and the summary still run on their own |
 | `create-verification-skill`, `maintain-verification-skill` | [cursor/plugins pstack](https://github.com/cursor/plugins/tree/main/pstack) `e8c120c` | Project skills go in `.claude/skills/`; phones and emulators are driven through T3's device tools |
 | `unslop` | cursor/plugins pstack (older version) | Auto-invoked for every reply |
-| `ask-matt`, `codebase-design`, `code-review`, `diagnosing-bugs`, `domain-modeling`, `grilling`, `grill-with-docs`, `handoff`, `implement`, `improve-codebase-architecture`, `prototype`, `research`, `retro`, `tdd`, `teach`, `wait-what`, `wayfinder`, `wizard`, `writing-for-agents` | [mattpocock/skills](https://github.com/mattpocock/skills), installed 2026-10-22 | None |
+| `ask-matt`, `codebase-design`, `code-review`, `diagnosing-bugs`, `domain-modeling`, `grilling`, `grill-with-docs`, `handoff`, `implement`, `improve-codebase-architecture`, `prototype`, `research`, `retro`, `tdd`, `teach`, `wait-what`, `wayfinder`, `wizard`, `writing-for-agents` | [mattpocock/skills](https://github.com/mattpocock/skills), installed 2026-10-22 | Seven changed by the 2026-12-18 prompt audit (below), originals in `upstream/mattpocock-skills/`. The rest: none |
+| `setup-matt-pocock-skills`, `to-spec`, `to-tickets`, `to-questionnaire` | mattpocock/skills `61703f8`, installed 2026-12-18 so `ask-matt`'s main flow has no dead routes | None |
 | `resolving-merge-conflicts` | mattpocock/skills, since removed upstream | None. This is the only copy left. |
 | `find-skills` | the `npx skills` CLI | None |
 | `create-slash-commands` | unknown | Not linked into `~/.claude/skills` |
@@ -54,9 +55,10 @@ backup copy (see the last section).
 - **Tool-managed.** These update through their own installer, so a copy here
   would go stale:
   - `omarchy`, `omarchy-*`: shipped by Omarchy. This machine links them from
-    `~/omarchy-recovery` (dev channel).
+    `/usr/share/omarchy/default/agents/skills` (edge channel since 2026-12-16).
   - `ardia`: installed by the Ardia browser.
-  - `cua-driver`: <https://github.com/trycua/cua> installer.
+  - `cua-driver`: installed and pinned by Ardia (`.ardia-skill` in its folder).
+    There is no `cua-driver` on PATH here: it runs as `ardia computer <command>`.
   - `reverse-engineer-anything`: <https://github.com/morluto/rea>.
     Its MCP server is off by default since 2026-12-17: it took about 360 MB in
     every Claude session. The skill can use the CLI (`npx -y rea-agents@6.7.0`)
@@ -76,6 +78,48 @@ backup copy (see the last section).
     tracker); both from mattpocock/skills.
   - 2026-11-13: `sol-loop`, `full-send`, `full-stop`, `babysit-pr`, narasaka's
     `orchestrate`, `choosing-claude-models`. T3 now watches PRs on its own.
+- **Left out on purpose.** `triage` (mattpocock/skills): every comment it posts
+  must start with "This was generated by AI during triage", which breaks the
+  no-attribution rule in `leaving-pr-comments`. `chronotif-feedback` does the
+  triage we need. `ask-matt` says what to use for it, `grill-me` and
+  `implement-spec`.
+
+## Prompt audit (2026-12-18)
+
+Run with the private `prompt-audit` skill against Fable 5.2. Changes to copied
+skills, each one sentence or line:
+
+- `ask-matt`: `/pr` became `/file-pr`, and a line names the three skills that
+  are not installed and what replaces them.
+- `code-review`: the two sub-agent briefs said "Under 400 words", which cut
+  findings on large diffs. Now "Findings only: no preamble and no recap of the
+  diff."
+- `diagnosing-bugs`: dropped "Be aggressive. Be creative. Refuse to give up."
+- `grilling`: quick fact lookups are done in the thread; a sub-agent is for a
+  long exploration.
+- `research`: a background agent only when there is other work to do meanwhile;
+  a subagent does the research itself.
+- `teach`: "Try to design lessons" became "Design lessons".
+- `writing-for-agents`: a weak leading word is fixed with a completion
+  criterion, not a stronger word.
+
+To undo one, copy its `SKILL.md` back from `upstream/`.
+
+Clashes fixed the same day, in our own files:
+
+- `orchestrate`: every merge line now says the user's "merge" is needed
+  (`SKILL.md` sections 4 and 5, `PHONE-TEST.md`). Questions go out through
+  `AskUserQuestion`, and PRs are unwatched while everything waits on the user.
+  The small-fixes line names the T3 default it replaces. `DELEGATE.md` lets a
+  delegate start subagents for bulk reading and review. `CAPACITY.md` puts the
+  capacity line in the turn's last message.
+- `catch-up`: Drop waits for the user's go.
+- `resolving-merge-conflicts`: "never `--abort`" yields to a skill that says to
+  stop, as `modernize` does.
+- Global CLAUDE.md: the job table's last row uses `opus` on a Fable thread, the
+  "go" gate starts "After a request like that", a second worker for code is a
+  delegate, and a new "Reporting back" section covers reports and English
+  replies in every project.
 
 ## orchestrate (our own, 2026-12-10, reworked 2026-12-16)
 
@@ -91,10 +135,11 @@ Like narasaka's:
   reuses the delegate that just finished when the fix is small (Dec 17, below).
 - Dependent PRs are stacked, each based on the branch below it, and siblings are
   told at once when something merges.
-- The orchestrator merges on its own when the merge gate passes (adapted from
-  `full-send`). Their version merges only when told "full send"; ours treats
-  running the skill as that permission, because the `verify-<app>` skills let
-  the delegates prove their own work.
+- A merge gate adapted from `full-send`. Their version merges when told "full
+  send". Ours merged on its own from Dec 16 to Dec 18; since Dec 18 it merges a
+  PR only after the gate passes and the user has said "merge" for it (global
+  CLAUDE.md, "Asking the user"). Without that word a run ends with every PR
+  ready to merge.
 
 Still ours:
 
@@ -162,7 +207,9 @@ A local delegate runs only in its orchestrator's project, so from the chat hub
 the skill first launches one orchestrator thread in the right project.
 
 Model for the orchestrator itself: Fable 5.2 `low`, or Opus 5.5 `medium` to
-save usage. Skip Opus `high`. Artificial Analysis Intelligence Index (checked
+save usage. Skip Opus `high`. This is advice for the thread the user starts.
+The global CLAUDE.md's "Fable runs only when the user asks" covers what agents
+start on their own (subagents and delegates). Artificial Analysis Intelligence Index (checked
 2026-11-12; a general score, not an orchestration benchmark):
 
 | Setting | Index | Cost per task | Time per task |

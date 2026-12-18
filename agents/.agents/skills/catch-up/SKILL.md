@@ -8,10 +8,12 @@ description: Trigger this if the user says 'catch up' or 'catch me up'.
 Get the user back into flow on an old thread with minimal cognitive load, or
 clear it out if the work is no longer needed.
 
-A "catch up" request authorizes closing this thread's own PRs/issues, posting
-the teammate handoff comment, rebasing with `--force-with-lease`, cleaning up
-task-started resources, and settling on Drop. Never merge or close a teammate's
-PR. Use `leaving-pr-comments` for every GitHub comment.
+A "catch up" request authorizes rebasing with `--force-with-lease` and the
+Continue path. Drop waits for the user's go: report the verdict with its
+evidence first, and only after the go close this thread's own PRs/issues, post
+the teammate handoff comment, clean up task-started resources, and settle.
+Never merge or close a teammate's PR. Use `leaving-pr-comments` for every
+GitHub comment.
 
 ## 1. Check if the work is still needed
 
@@ -29,6 +31,8 @@ Choose **DROP** only when the evidence is clear. Choose **CONTINUE** when the
 work is still needed or when dropping is a borderline call.
 
 ## 2A. DROP — close, notify, clean up, settle
+
+Run these steps after the user's go on the Drop verdict.
 
 1. **Close:** Close this thread's open PR(s) and obsolete issues we opened,
    with a one-line reason. If closing in favor of a teammate's *open* PR, leave
