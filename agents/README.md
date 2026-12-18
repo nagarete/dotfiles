@@ -147,7 +147,7 @@ prices):
   runs that build, and `PHONE-TEST.md` is for PRs only the user's phone, accounts
   or eyes can prove. The long single-file version is dotfiles `c58dbd7`.
 
-Dec 18, after the Aurum hunian.ai run (AUR-693/695/696, PRs #248–250): the
+Dec 18, after a three-PR web app run for work: the
 orchestrator merged on delegate tests, a review subagent and green CI, and
 nobody had tried any of it in the app. Merging there deploys staging. Now
 delegates hand in a `prove-change` before/after table, the orchestrator tries
