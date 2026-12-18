@@ -17,7 +17,7 @@ A project's own measured numbers replace these.
    - **Android**: AVD `chronotif36`, or `chronotif37` when an item needs Android 17. Reuse one that is already running.
    - **iOS**: a simulator, by UDID.
 3. **Register them**: `slot setup 4 http://localhost:5174=$HOME/prog/x-stage-1`, or `slot setup 1 emulator-5554`.
-4. **Tell the user** in one line: "9 agents, 2 dev servers, 4 build slots, 5 GB to spare".
+4. **Tell the user** in the turn's last message, in one line: "9 agents, 2 dev servers, 4 build slots, 5 GB to spare".
 5. **With every wave**, check the fit again and adjust with `slot builds` and `slot add`. `setup` would drop the locks delegates hold.
 
 When two copies of one command would collide (Playwright on a fixed port), brief it as `slot build --only e2e <cmd>` instead of cutting slots.

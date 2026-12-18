@@ -14,4 +14,4 @@ Try: lock the phone, then unlock it with your face
 Expect: the panel never flashes before the home screen
 ```
 
-4. When they say it works, that is the missing proof: merge once the rest of the gate passes. When it doesn't, send their words unchanged with the fix, then give a new card for the new build.
+4. When they say it works, that is the missing proof, not the word to merge: once the rest of the gate passes, the PR is ready, and it merges when they say "merge". When it doesn't, send their words unchanged with the fix, then give a new card for the new build.
