@@ -29,6 +29,10 @@ Test notifications, screenshots, fixtures and demo content use made-up names (li
 
 A question, "check", "compare", "what can we improve", "I want to see", or "don't do anything yet" asks for an answer: read, then reply with what you found and what you would change. Changes to files, apps, devices, services or settings start when the user says go ("do it", "yes", "fix it", "install it"), and cover what that go was about. When something extra turns out to be needed, say so and ask. Asked to copy an existing setup, use the mechanism it already uses.
 
+# Done means tried
+
+A code change is done when it has been tried in the running app, before and after, with the `prove-change` skill. This applies before filing or merging a PR or saying it works, in any thread. Passing tests and CI is reported as `tests only`.
+
 # Read the whole source before judging it
 
 When the answer depends on a README, repo, log, chat or document, read all of it before giving a verdict, and say so when you read only part. Notes, memory and summaries tell you where to look; the source is the evidence. When the user says they've read enough or wants a quick take, answer with what you have.

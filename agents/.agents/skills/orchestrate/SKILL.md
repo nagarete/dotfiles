@@ -41,9 +41,13 @@ You own every PR's watch. When a PR merges, tell affected siblings what merged a
 
 ## 4. Review and merge
 
-A fresh-eyes subagent reads each full diff. You check the proof and scope, and open what it flags. Read the full diff yourself when it touches accounts, payments, saved data or shared code. Review again after a fix that changes behavior, once.
+`watch_pull_request` each PR when it opens, until it merges or closes. A fresh-eyes subagent reads each full diff. You check the proof and scope, and open what it flags. Read the full diff yourself when it touches accounts, payments, saved data or shared code. Review again after a fix that changes behavior, once.
 
-Merge when, on the latest commit, the proof covers every change in the running thing, every finding is settled, checks and bots are green, and the branch is up to date. Never use `--admin`. Releases, deploys and production data need the user's go.
+**Review bots** (CodeRabbit, Pullfrog, any bot that reviews): wait until each has reviewed the latest commit. Each comment gets fixed by a delegate, or answered on the PR with the reason (`leaving-pr-comments`). Parking a valid one for later needs the user's OK. Wait again after every fix push.
+
+**Proof** is the delegate's `prove-change` table: every change tried in the running app, before and after. Tests, CI and review don't count; send a DONE without it back. Then try each PR's main request yourself on its build and look at the result.
+
+Merge when, on the latest commit, you and the delegate have both tried it, every human and bot comment is settled, checks are green, and the branch is up to date. Never use `--admin`. If merging deploys anywhere (staging counts), say so in the plan and get the user's go before the first merge. Releases, deploys and production data need the user's go.
 
 When only the user's phone, accounts or eyes can prove it, hold that PR and follow [`PHONE-TEST.md`](PHONE-TEST.md).
 
@@ -61,6 +65,8 @@ The user sees only a turn's last message. End each turn with:
 A. Yes, until cleared (recommended)
 B. No, reset each time
 ```
+
+Each PR's line says how it was proven (`tried in app` or `tests only`). State behavior as fact only when someone saw it in the app.
 
 **Your move** is one thing, or "Nothing, I'll ping you." When a wake changes nothing for the user, send one plain line. Keep a pending question's letters the same.
 

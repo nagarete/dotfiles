@@ -38,8 +38,9 @@ backup copy (see the last section).
 | `teach-lite` | Ours (2026-12-14), a chat-only cut of `teach` | Recaps a thread, PR or diff in plain words, ends with one check question, runs `unslop` before sending |
 | `student-test-pack` | Ours (2026-12-16) | Printable answer keys, study guides and practice papers; `scripts/build-pdf.sh` builds the PDFs and page images |
 | `install-android-locally` | Ours (2026-10-26, for Codex), rewritten for Claude 2026-12-16 | Adds wireless debugging and an after-install report |
-| `dotenvx`, `leaving-pr-comments`, `modernize`, `screenshots`, `takeover`, `weigh-comments` | [narasaka/skills](https://github.com/narasaka/skills) `af84c86` (mostly adapted from Theo's [tstack](https://github.com/t3dotgg/tstack)) | `takeover`: watches PRs with T3's `watch_pull_request` instead of the removed `babysit-pr` |
+| `dotenvx`, `leaving-pr-comments`, `modernize`, `screenshots`, `takeover`, `weigh-comments` | [narasaka/skills](https://github.com/narasaka/skills) `af84c86` (`screenshots` synced to `db0f038` on 2026-12-18) (mostly adapted from Theo's [tstack](https://github.com/t3dotgg/tstack)) | `takeover`: watches PRs with T3's `watch_pull_request` instead of the removed `babysit-pr` |
 | `file-pr` | narasaka/skills `af84c86` | Verification section from tstack `1a1d7b0`; watches PRs with `watch_pull_request`; one concern per PR with the diff size explained, and before/after for visible changes (2026-12-16) |
+| `prove-change` | Ours (2026-12-18) | Before and after in the running app (screenshots via `screenshots`, requests, rows or output) before a change counts as done; a table that marks each behavior `tried in app` or `tests only`. Used by `orchestrate`, `file-pr` and the global CLAUDE.md |
 | `catch-up` | tstack `1a1d7b0` | None |
 | `create-verification-skill`, `maintain-verification-skill` | [cursor/plugins pstack](https://github.com/cursor/plugins/tree/main/pstack) `e8c120c` | Project skills go in `.claude/skills/`; phones and emulators are driven through T3's device tools |
 | `unslop` | cursor/plugins pstack (older version) | Auto-invoked for every reply |
@@ -145,6 +146,14 @@ prices):
   by each delegate instead of being retyped into every brief, `CAPACITY.md` is for
   runs that build, and `PHONE-TEST.md` is for PRs only the user's phone, accounts
   or eyes can prove. The long single-file version is dotfiles `c58dbd7`.
+
+Dec 18, after the Aurum hunian.ai run (AUR-693/695/696, PRs #248–250): the
+orchestrator merged on delegate tests, a review subagent and green CI, and
+nobody had tried any of it in the app. Merging there deploys staging. Now
+delegates hand in a `prove-change` before/after table, the orchestrator tries
+each PR itself, merges that deploy (staging too) need the user's go first,
+every PR is watched, review bots (CodeRabbit, Pullfrog…) are waited for and each
+comment fixed or answered, and reports say `tried in app` or `tests only`.
 
 Why one emulator at a time: on Dec 13, seven children each with their own Gradle
 build and emulator ran this PC out of memory.

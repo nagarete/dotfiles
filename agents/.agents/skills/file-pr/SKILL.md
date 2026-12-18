@@ -51,9 +51,9 @@ GOOD
 
 > ✅ My "new worktree" default was ignored when starting new threads on existing worktrees. Super unintuitive. Now your preferences always apply.
 
-Include a short Verification section saying how you proved the change: the
-project's `verify-<app>` skill run with its screenshots, repro command output,
-a test run, or before/after captures. When no permanent test cleared the
+Include a short Verification section with the `prove-change` table: each
+behavior tried in the running app, before and after, and anything only tests
+cover marked `tests only`. When no permanent test cleared the
 repo's bar, write `Tests kept: none` and show the proof instead.
 
 A change to anything the user sees (screens, wording, website copy) shows
