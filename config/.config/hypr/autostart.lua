@@ -8,5 +8,5 @@ o.launch_on_start("vicinae server")
 -- o.launch_on_start('helium-browser --profile-directory="Profile 2" --window-name="helium-aurum"') -- Aurum Squared
 -- o.launch_on_start('helium-browser --profile-directory="Profile 3" --window-name="helium-gallant"') -- Gallant AI
 o.launch_on_start("legcord")
-o.launch_on_start("ardia")
+o.launch_on_start("~/.config/hypr/scripts/ardia-after-notifications.sh") -- waits for the notification server
 o.launch_on_start("~/.local/bin/t3code-nightly")
