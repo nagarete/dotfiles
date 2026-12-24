@@ -48,6 +48,7 @@ backup copy (see the last section).
 | `setup-matt-pocock-skills`, `to-spec`, `to-tickets`, `to-questionnaire` | mattpocock/skills `61703f8`, installed 2026-12-18 so `ask-matt`'s main flow has no dead routes | None |
 | `resolving-merge-conflicts` | mattpocock/skills, since removed upstream | None. This is the only copy left. |
 | `find-skills` | the `npx skills` CLI | None |
+| `blood` | [anomalyco/blood](https://github.com/anomalyco/blood) `v0.0.21`, `skills/blood/`, installed 2026-12-24 | None. It describes one compiler version, so after `blood update` copy the folder again from the matching tag |
 | `create-slash-commands` | unknown | Not linked into `~/.claude/skills` |
 
 ## Not tracked here
