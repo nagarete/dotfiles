@@ -49,6 +49,7 @@ backup copy (see the last section).
 | `resolving-merge-conflicts` | mattpocock/skills, since removed upstream | None. This is the only copy left. |
 | `find-skills` | the `npx skills` CLI | None |
 | `blood` | [anomalyco/blood](https://github.com/anomalyco/blood) `v0.0.21`, `skills/blood/`, installed 2026-12-24 | None. It describes one compiler version, so after `blood update` copy the folder again from the matching tag |
+| `animate`, `animate-expo`, `animation-performance`, `animation-vocabulary`, `apple-design`, `ask-emil`, `ask-sonner`, `break-ui`, `choreograph`, `emil-design-eng`, `find-animation-opportunities`, `fix-layout-shift`, `gestures`, `improve-animations`, `interrupt-ui`, `learn-taste`, `mobile-native`, `pick-ui-library`, `prototype-ui`, `remove-animations`, `review-animations`, `ui-research`, `write-swift` | [emilkowalski/skills](https://github.com/emilkowalski/skills) `82d613b`, installed 2026-12-24 | His `prototype` is `prototype-ui` here, because mattpocock's `prototype` has that name; `ask-emil`, `break-ui` and `ui-research` point to the new name. Originals of those four in `upstream/emil-skills/`. The rest: none |
 | `create-slash-commands` | unknown | Not linked into `~/.claude/skills` |
 
 ## Not tracked here
