@@ -14,7 +14,8 @@
 #   slot build [--only <name>] <cmd ...>
 #                                   child: run a build or full check while holding one build slot;
 #                                   with --only, one command of that name runs at a time (a fixed
-#                                   port, a shared file)
+#                                   port, a shared file). Waits up to SLOT_MEM_WAIT seconds
+#                                   (default 300) for SLOT_MIN_FREE_MB (default 4000) of free RAM
 #   slot take                       child: wait for a free environment, print its id
 #   slot load <env> [ref]           child: check out ref (default: this checkout's HEAD) in the
 #                                   env's stage, so its server serves your code
@@ -26,6 +27,12 @@ set -euo pipefail
 MAX_EMULATORS=1
 # How often a waiting build or take looks again. A free slot sits idle for up to this long.
 POLL=0.5
+# RAM a build needs before it starts, and how long to wait for it. Runs with their own ORCH_STATE
+# don't see each other's slots, and plenty of work uses no slot, so memory is the one limit
+# every thread on the machine shares.
+MIN_FREE_MB=${SLOT_MIN_FREE_MB:-4000}
+MEM_WAIT=${SLOT_MEM_WAIT:-300}
+MEMINFO=${SLOT_MEMINFO:-/proc/meminfo}
 DIR=${ORCH_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/orchestrate}
 mkdir -p "$DIR"
 die() { echo "slot: $*" >&2; exit 1; }
@@ -61,7 +68,27 @@ register() {
   done
 }
 
+available_mb() { # builtins only, like the build loop
+  local k v _
+  while read -r k v _; do
+    [[ $k != MemAvailable: ]] || { echo $((v / 1024)); return; }
+  done <"$MEMINFO"
+}
+# Runs with the slot held, so one waiting build per slot is watching the memory, not all of them.
+# Gives up waiting after MEM_WAIT: other programs may hold the memory all day.
+wait_for_memory() {
+  local free start=$SECONDS told=
+  while free=$(available_mb) && ((free < MIN_FREE_MB)); do
+    if ((SECONDS - start >= MEM_WAIT)); then
+      echo "slot: still only $free MB of RAM free after ${MEM_WAIT}s, starting anyway" >&2; return
+    fi
+    [[ $told ]] || echo "slot: $free MB of RAM free, waiting for $MIN_FREE_MB MB" >&2
+    told=1; sleep 2
+  done
+}
+
 case ${1:-} in
+  _run) shift; wait_for_memory; exec "$@" ;; # internal: what `build` runs once it holds a slot
   setup)
     [[ ${2:-} =~ ^[1-9][0-9]*$ ]] || die "usage: slot setup <builds> [env ...]"
     builds=$2; shift 2
@@ -94,7 +121,7 @@ case ${1:-} in
       # `slot builds` reaches the threads already waiting.
       n=; [[ ! -r $DIR/builds ]] || read -r n <"$DIR/builds" || true
       for ((i = 1; i <= ${n:-1}; i++)); do
-        rc=0; flock -n -E 200 "$DIR/build-$i.lock" "$@" || rc=$?
+        rc=0; flock -n -E 200 "$DIR/build-$i.lock" "$0" _run "$@" || rc=$?
         ((rc == 200)) || exit "$rc"
       done
       sleep "$POLL"
@@ -138,5 +165,5 @@ case ${1:-} in
     while IFS=$'\t' read -r e stage; do
       echo "  $e${stage:+ (stage $stage)} [$(alive "$e")]: $(cat "$DIR/env-$(key "$e").lock/owner" 2>/dev/null || echo free)"
     done <"$DIR/envs" ;;
-  *) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
