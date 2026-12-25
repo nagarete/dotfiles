@@ -20,6 +20,8 @@ A project's own measured numbers replace these.
 4. **Tell the user** in the turn's last message, in one line: "9 agents, 2 dev servers, 4 build slots, 5 GB to spare".
 5. **With every wave**, check the fit again and adjust with `slot builds` and `slot add`. `setup` would drop the locks delegates hold.
 
+`slot build` also waits, up to 5 minutes, until 4 GB of RAM is free, because other runs and threads outside this one use memory too. For a light build, lower it: `SLOT_MIN_FREE_MB=1500 slot build …`.
+
 When two copies of one command would collide (Playwright on a fixed port), brief it as `slot build --only e2e <cmd>` instead of cutting slots.
 
 **A delegate is blocked on an environment**: check `slot status`, restart the environment, `slot clear` a lock whose holder is gone, then send the delegate on.
