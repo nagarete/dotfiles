@@ -24,6 +24,8 @@
 set -euo pipefail
 
 MAX_EMULATORS=1
+# How often a waiting build or take looks again. A free slot sits idle for up to this long.
+POLL=0.5
 DIR=${ORCH_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/orchestrate}
 mkdir -p "$DIR"
 die() { echo "slot: $*" >&2; exit 1; }
@@ -88,22 +90,25 @@ case ${1:-} in
     fi
     (($#)) || die "usage: slot build [--only <name>] <cmd ...>"
     while :; do
-      n=$(cat "$DIR/builds" 2>/dev/null || echo 1)
-      for i in $(seq 1 "$n"); do
+      # Builtins only: this loop runs twice a second in every waiting thread. Read each time, so
+      # `slot builds` reaches the threads already waiting.
+      n=; [[ ! -r $DIR/builds ]] || read -r n <"$DIR/builds" || true
+      for ((i = 1; i <= ${n:-1}; i++)); do
         rc=0; flock -n -E 200 "$DIR/build-$i.lock" "$@" || rc=$?
         ((rc == 200)) || exit "$rc"
       done
-      sleep 10
+      sleep "$POLL"
     done ;;
   take)
     [[ -s $DIR/envs ]] || die "no shared test environments; ask the orchestrator"
     while :; do
       while IFS=$'\t' read -r e _; do
-        if mkdir "$DIR/env-$(key "$e").lock" 2>/dev/null; then
-          owner >"$DIR/env-$(key "$e").lock/owner"; echo "$e"; exit 0
+        lock=$DIR/env-${e//[^A-Za-z0-9._-]/_}.lock
+        if [[ ! -d $lock ]] && mkdir "$lock" 2>/dev/null; then
+          owner >"$lock/owner"; echo "$e"; exit 0
         fi
       done <"$DIR/envs"
-      sleep 15
+      sleep "$POLL"
     done ;;
   load)
     env=${2:-}; [[ -n $env ]] || die "usage: slot load <env> [ref]"
